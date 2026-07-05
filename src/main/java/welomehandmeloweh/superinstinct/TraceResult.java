@@ -3,8 +3,8 @@
  */
 package welomehandmeloweh.superinstinct;
 
-import net.minecraft.entity.projectile.ArrowEntity;
-import net.minecraft.util.math.Box;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,17 +34,17 @@ public final class TraceResult {
     private final TraceInfo firstTraceInfo;
     private final TraceInfo secondTraceInfo;
     private final TraceInfo thirdTraceInfo;
-    private final ArrowEntity arrow;
+    private final Arrow arrow;
 
-    /*public static TraceResult EXPIRED(final ArrowEntity arrow, final Box playerAABB) {
+    /*public static TraceResult EXPIRED(final Arrow arrow, final AABB playerAABB) {
         return new TraceResult(null, null, arrow, playerAABB);
     }*/
 
-    public TraceResult(final Interval<Long> first, final Interval<Long> second, final ArrowEntity arrow, final Box playerAABB) {
+    public TraceResult(final Interval<Long> first, final Interval<Long> second, final Arrow arrow, final AABB playerAABB) {
         this(first, second, null, arrow, playerAABB);
     }
 
-    public TraceResult(final Interval<Long> first, final Interval<Long> second, final Interval<Long> third, final ArrowEntity arrow, final Box playerAABB) {
+    public TraceResult(final Interval<Long> first, final Interval<Long> second, final Interval<Long> third, final Arrow arrow, final AABB playerAABB) {
         System.out.println((first == null) && (second == null) && (third == null) ? "TRACERESULT IS NOT SET" : "TRACERESULT SHOULD HAVE ELEMENTS");
         if (arrow == null) throw new IllegalArgumentException("arrow should never be null.");
         this.arrow = arrow;
@@ -53,24 +53,24 @@ public final class TraceResult {
         this.third = third;
 
         if (hasFirstPiercing()) {
-            final double hitY = BowArrowIntersectionTracer.tracePosY(arrow.getVelocity().getY(), arrow.getY(), first.getMin());
-            final BodyHitDetail bodyHitDetail = Double.compare(hitY, playerAABB.getCenter().getY()) > 0 ? BodyHitDetail.HIGH : BodyHitDetail.LOW;
+            final double hitY = BowArrowIntersectionTracer.tracePosY(arrow.getDeltaMovement().y, arrow.getY(), first.getMin());
+            final BodyHitDetail bodyHitDetail = Double.compare(hitY, playerAABB.getCenter().y) > 0 ? BodyHitDetail.HIGH : BodyHitDetail.LOW;
             this.firstTraceInfo = new TraceInfo(first, bodyHitDetail);
         } else {
             this.firstTraceInfo = null;
         }
 
         if (hasSecondPiercing()) {
-            final double hitY = BowArrowIntersectionTracer.tracePosY(arrow.getVelocity().getY(), arrow.getY(), second.getMin());
-            final BodyHitDetail bodyHitDetail = Double.compare(hitY, playerAABB.getCenter().getY()) > 0 ? BodyHitDetail.HIGH : BodyHitDetail.LOW;
+            final double hitY = BowArrowIntersectionTracer.tracePosY(arrow.getDeltaMovement().y, arrow.getY(), second.getMin());
+            final BodyHitDetail bodyHitDetail = Double.compare(hitY, playerAABB.getCenter().y) > 0 ? BodyHitDetail.HIGH : BodyHitDetail.LOW;
             this.secondTraceInfo = new TraceInfo(second, bodyHitDetail);
         } else {
             this.secondTraceInfo = null;
         }
 
         if (hasThirdPiercing()) {
-            final double hitY = BowArrowIntersectionTracer.tracePosY(arrow.getVelocity().getY(), arrow.getY(), third.getMin());
-            final BodyHitDetail bodyHitDetail = Double.compare(hitY, playerAABB.getCenter().getY()) > 0 ? BodyHitDetail.HIGH : BodyHitDetail.LOW;
+            final double hitY = BowArrowIntersectionTracer.tracePosY(arrow.getDeltaMovement().y, arrow.getY(), third.getMin());
+            final BodyHitDetail bodyHitDetail = Double.compare(hitY, playerAABB.getCenter().y) > 0 ? BodyHitDetail.HIGH : BodyHitDetail.LOW;
             this.thirdTraceInfo = new TraceInfo(third, bodyHitDetail);
         } else {
             this.thirdTraceInfo = null;
@@ -105,7 +105,7 @@ public final class TraceResult {
         return hasFirstPiercing() || hasSecondPiercing() || hasThirdPiercing();
     }
 
-    public ArrowEntity getArrow() {
+    public Arrow getArrow() {
         return arrow;
     }
 

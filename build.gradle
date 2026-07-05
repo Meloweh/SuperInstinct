@@ -1,122 +1,106 @@
 plugins {
-    id "fabric-loom" version "1.0-SNAPSHOT"
-    id "maven-publish"
-    id 'com.github.johnrengelman.shadow' version '7.1.2'
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.141'
+    id 'idea'
 }
 
-sourceCompatibility = JavaVersion.VERSION_17
-targetCompatibility = JavaVersion.VERSION_17
+version = mod_version
+group = mod_group_id
 
-archivesBaseName = project.archives_base_name
-version = project.mod_version
-group = project.maven_group
-
-repositories {
-    mavenCentral()
-    maven {
-        name = "gaucho-matrero-repo"
-        url = "https://gaucho-matrero.github.io/maven/"
-    }
-    flatDir {
-        dirs '../baritone/dist'
-    }
+base {
+    archivesName = mod_id
 }
 
-dependencies {
-    //to change the versions see the gradle.properties file
-    minecraft("com.mojang:minecraft:${project.minecraft_version}")
-    mappings("net.fabricmc:yarn:${project.yarn_mappings}:v2")
-    modImplementation("net.fabricmc:fabric-loader:${project.loader_version}")
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-    // Fabric API. This is technically optional, but you probably want it anyway.
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${project.fabric_version}")
-
-    // Jackson JSON
-    implementation 'com.fasterxml.jackson.core:jackson-core:2.14.0-rc3'
-    implementation 'com.fasterxml.jackson.core:jackson-annotations:2.14.0-rc3'
-    implementation 'com.fasterxml.jackson.core:jackson-databind:2.14.0-rc3'
-
-    // PSA: Some older mods, compiled on Loom 0.2.1, might have outdated Maven POMs.
-    // You may need to force-disable transitiveness on them.
-    shadow('com.fasterxml.jackson.core:jackson-core:2.14.0-rc3')
-    shadow('com.fasterxml.jackson.core:jackson-annotations:2.14.0-rc3')
-    shadow('com.fasterxml.jackson.core:jackson-databind:2.14.0-rc3')
-
-    // Thank you georgeagostino for fixing my garbage
-//    if (getProject().hasProperty("altoclef.development")) {
-    // Must run build from baritone-plus once
-    modImplementation "baritone-api-fabric:baritone-fabric-unoptimized-${version}"
-    include "baritone-api-fabric:baritone-fabric-unoptimized-${version}"
-    //} else {
-    //    modImplementation "cabaletta:baritone-unoptimized-fabric:1.18.2"
-    //    include "cabaletta:baritone-unoptimized-fabric:1.18.2"
-    //}
-    //modImplementation 'baritone-api-fabric:baritone-api-fabric:1.6.3'
-    //implementation files('baritone-plus/build/libs/baritone-unoptimized-fabric-1.6.3.jar')
-    implementation group: 'com.googlecode.json-simple', name: 'json-simple', version: '1.1.1'
-
-}
-shadowJar {
-    configurations = [project.configurations.shadow]
-    classifier = 'shadow'
+sourceSets.main.resources {
+    exclude("**/*.bbmodel")
+    exclude("src/generated/**/.cache")
 }
 
-remapJar {
-    dependsOn(":shadowJar")
-    input.set(shadowJar.archiveFile)
-}
+def mcUsernameArgs = providers.gradleProperty('mcUsername')
+        .map { username ->
+            def trimmed = username.trim()
+            trimmed.empty ? [] : ['--username', trimmed]
+        }
+        .orElse([])
 
-processResources {
-    inputs.property "version", project.version
+neoForge {
+    version = project.neo_version
 
-    from(sourceSets.main.resources.srcDirs) {
-        include "fabric.mod.json"
-        expand "version": project.version
-        duplicatesStrategy DuplicatesStrategy.EXCLUDE
-    }
+    runs {
+        client {
+            client()
+            getProgramArguments().addAll(mcUsernameArgs)
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
 
-    from(sourceSets.main.resources.srcDirs) {
-        duplicatesStrategy DuplicatesStrategy.EXCLUDE
-        exclude "fabric.mod.json"
-    }
-}
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
 
-// ensure that the encoding is set to UTF-8, no matter what the system default is
-// this fixes some edge cases with special characters not displaying correctly
-// see http://yodaconditions.net/blog/fix-for-java-file-encoding-problems-with-gradle.html
-tasks.withType(JavaCompile) {
-    options.encoding = "UTF-8"
-}
-
-// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-// if it is present.
-// If you remove this task, sources will not be generated.
-task sourcesJar(type: Jar, dependsOn: classes) {
-    classifier = "sources"
-    from sourceSets.main.allSource
-}
-
-jar {
-    from "LICENSE"
-}
-
-// configure the maven publication
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            // add all the jars that should be included when publishing to maven
-            artifact(remapJar) {
-                builtBy remapJar
-            }
-            artifact(sourcesJar) {
-                builtBy remapSourcesJar
-            }
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.INFO
         }
     }
 
-    // select the repositories you want to publish to
-    repositories {
-        // uncomment to publish to the local maven
-        // mavenLocal()
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    from 'LICENSE'
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
     }
 }

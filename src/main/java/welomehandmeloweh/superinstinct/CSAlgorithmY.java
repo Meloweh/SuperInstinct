@@ -4,8 +4,8 @@
 
 package welomehandmeloweh.superinstinct;
 
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.core.Direction;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -229,9 +229,9 @@ public class CSAlgorithmY {
 
     public static CollisionFeedback calculateCollisionY(final double startTick, final double endTick, final double arrowVel,
                                                                  final double arrowPos, final double playerVel, final double playerStartPos,
-                                                                 final Box playerAABB, final boolean optimized){
-        final double lowerPlane = playerStartPos - playerAABB.getYLength()/2;
-        final double higherPlane = playerStartPos + playerAABB.getYLength()/2;
+                                                                 final AABB playerAABB, final boolean optimized){
+        final double lowerPlane = playerStartPos - playerAABB.getYsize()/2;
+        final double higherPlane = playerStartPos + playerAABB.getYsize()/2;
         final double deltaTicks = endTick - startTick;
         final double arrowPosEnd = BowArrowIntersectionTracer.tracePosY(arrowVel, arrowPos, deltaTicks);
         final double lowerPlaneEnd = CSAlgorithmY.tracePlayerPosY(playerVel, lowerPlane, deltaTicks);

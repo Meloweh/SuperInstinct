@@ -3,7 +3,7 @@
  */
 package welomehandmeloweh.superinstinct;
 
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
 
 import java.util.List;
 import java.util.Optional;
@@ -50,14 +50,14 @@ public class SlipperinessSplitter {
     private static double velFormular(final double t, final Axis axis, final double v, final float q, final double m) {
         return deltaVelFormular(t, axis, v, q, m) * q;
     }
-    private static double playerFormularXZ(final double m, final float q, final double v_0, final Axis axis, final double t, final SpeedRecreation2_3.VelocityState velocityState) {
+    private static double playerFormularXZ(final double m, final float q, final double v_0, final Axis axis, final double t, final VelocityState velocityState) {
         return axis.equals(Axis.X) ?
-                !velocityState.equals(SpeedRecreation2_3.VelocityState.Middle) ?
+                !velocityState.equals(VelocityState.MIDDLE) ?
                         CSAlgorithm.tracePlayerPosXDelta(m, q, v_0, t)//1 / (1 - q) * (v_0 * (1 - Math.pow(q, t)) + m * (-t + ((1 - Math.pow(q,t+1))/(1-q)) - 1)) //FIXME: This old, use new formular here => DONE!
                         :
                         -m * t
                 :
-                (!velocityState.equals(SpeedRecreation2_3.VelocityState.Middle)) ?
+                (!velocityState.equals(VelocityState.MIDDLE)) ?
                         CSAlgorithm.tracePlayerPosZDelta(m, q, v_0, t)//v_0 * ((1-Math.pow(q,t))/(1-q)) + ((m*t)/(1-q)) - ((m)/(1-q)) * ((1-Math.pow(q,t+1))/(1-q)) + m/(1-q)//FIXME: This old, use new formular here => DONE!
                         :
                         m * t;
@@ -77,9 +77,9 @@ public class SlipperinessSplitter {
     }
 
     private static double getDiffPlayerVsLineXZ(final double t, final Axis axis, final double v_0, final float q, final double m, final double xOrZOfLine) {
-        final SpeedRecreation2_3.VelocityState velocityState = Double.compare(v_0, 0.003d) > 0 ? SpeedRecreation2_3.VelocityState.Positive :
-                Double.compare(v_0, -0.003d) > 0 ? SpeedRecreation2_3.VelocityState.Middle :
-                        SpeedRecreation2_3.VelocityState.Negative;
+        final VelocityState velocityState = Double.compare(v_0, 0.003d) > 0 ? VelocityState.POSITIVE :
+                Double.compare(v_0, -0.003d) > 0 ? VelocityState.MIDDLE :
+                        VelocityState.NEGATIVE;
         return playerFormularXZ(m,q,v_0,axis,t, velocityState) - xOrZOfLine;
     }
 
@@ -111,7 +111,7 @@ public class SlipperinessSplitter {
         // It would be also interesting to consider creating a formula to get t by error distance as input.
 
         //Pass center of player
-        //final List<BlockPos> path = VanillaBresenham.normalBresenham((int)playerStartPos.getY() - 1, playerStartPos.getX(), playerStartPos.getZ(), unpreciseEndBlock.getX(), unpreciseEndBlock.getZ()); //FIXME: Y-1? Probably too much
+        //final List<BlockPos> path = VanillaBresenham.normalBresenham((int)playerStartPos.y - 1, playerStartPos.getX(), playerStartPos.getZ(), unpreciseEndBlock.getX(), unpreciseEndBlock.getZ()); //FIXME: Y-1? Probably too much
 
         /*
         if (path.size() < 1) return 0;
@@ -126,11 +126,11 @@ public class SlipperinessSplitter {
 
         SlipperinessSpot currentStartPoint = spots.get(0);
         SlipperinessSpot prev = currentStartPoint;
-        //Vec3d totalDeltaPosition = Vec3d.ZERO;
+        //Vec3 totalDeltaPosition = Vec3.ZERO;
         VecXZ totalDeltaPosition = new VecXZ(0.0d, 0.0d);
-        float currentSlipperiness = currentStartPoint.getSlipperiness();
+        float currentSlipperiness = currentStartPoint.getFriction();
         //boolean usedEarliestStartMonoPos = false;
-        //Optional<Vec3d> optCurrentStartPos = Optional.of(new Vec3d(playerStartPos.getX(), playerStartPos.getY(), playerStartPos.getZ()));
+        //Optional<Vec3> optCurrentStartPos = Optional.of(new Vec3(playerStartPos.getX(), playerStartPos.y, playerStartPos.getZ()));
         Optional<VecXZ> optPrevV0 = optPrevV0FromPrevPath;
         boolean shouldConsiderStartVelWhenInMiddle = true;
         double lastProgressTick = 0;
@@ -247,7 +247,7 @@ public class SlipperinessSplitter {
                 //---------------------------------------------------------
 
                 currentStartPoint = current;
-                currentSlipperiness = currentStartPoint.getSlipperiness();
+                currentSlipperiness = currentStartPoint.getFriction();
                 shouldConsiderStartVelWhenInMiddle = false;
             }
 

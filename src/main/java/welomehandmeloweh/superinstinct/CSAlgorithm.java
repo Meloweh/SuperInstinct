@@ -4,8 +4,13 @@
 
 package welomehandmeloweh.superinstinct;
 
-import net.minecraft.util.math.*;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Level;
 
 import java.util.*;
 
@@ -26,7 +31,7 @@ import java.util.*;
  * Copyright (C) 2023 MelowehAndWelomeh
  */
 public class CSAlgorithm {
-    /*private static void getIntersectionMovingPlayerWithArrow(final Vec3d arrowVel, final Vec3d arrowPos, final Vec3d playerVel, final Vec3d playerPos, final Box playerAABB) {
+    /*private static void getIntersectionMovingPlayerWithArrow(final Vec3 arrowVel, final Vec3 arrowPos, final Vec3 playerVel, final Vec3 playerPos, final AABB playerAABB) {
 
     }*/
 
@@ -37,7 +42,7 @@ public class CSAlgorithm {
     public static final double DEFAULT_MOVEMENT_INPUT_Z = 0.9800000190734863d;
     public static final double DEFAULT_HITBOX_WIDTH = 0.6000000238418579d;
     public static final double INPUT_CONSTANT = 0.9800000190734863;
-    //public static final double HITBOX_WIDTH(final PlayerEntity player) {return player.getBoundingBox().getXLength();}
+    //public static final double HITBOX_WIDTH(final PlayerEntity player) {return player.getBoundingBox().getXsize();}
 
 
     /*
@@ -334,9 +339,9 @@ public class CSAlgorithm {
         return v * (Math.pow(q, t+1) - 1) / (q-1) + mX / (q-1) * (t + 1 - (Math.pow(q, t+2)-q)/(q-1));
     }
 
-    public static float getSlipperiness(final Vec3d feat, final World world) {
-        final BlockPos e = new BlockPos(feat.x, feat.y - 0.5000001, feat.z); //TODO: look at blocks ahead
-        return world.getBlockState(e).getBlock().getSlipperiness();
+    public static float getSlipperiness(final Vec3 feat, final Level world) {
+        final BlockPos e = BlockPos.containing(feat.x, feat.y - 0.5000001, feat.z); //TODO: look at blocks ahead
+        return world.getBlockState(e).getBlock().getFriction();
     }
 
     /*
@@ -345,56 +350,56 @@ public class CSAlgorithm {
     west:  neg x
     east:  pos x
      */
-    public static boolean isOnGround(final Vec3d feat, final World world, final Box playerAABB) {
-        final BlockPos e = new BlockPos(feat.x, feat.y - 0.5000001, feat.z); //TODO: look at blocks ahead
-        final float slip = world.getBlockState(e).getBlock().getSlipperiness();
+    public static boolean isOnGround(final Vec3 feat, final Level world, final AABB playerAABB) {
+        final BlockPos e = BlockPos.containing(feat.x, feat.y - 0.5000001, feat.z); //TODO: look at blocks ahead
+        final float slip = world.getBlockState(e).getBlock().getFriction();
         if (Float.compare(slip, 1f) < 0) return true;
 
         final BlockPos north = e.north();
-        if (Double.compare(north.getZ() + 1, feat.z - playerAABB.getZLength() / 2) > 0) {
-            final float neighSlip = world.getBlockState(north).getBlock().getSlipperiness();
+        if (Double.compare(north.getZ() + 1, feat.z - playerAABB.getZsize() / 2) > 0) {
+            final float neighSlip = world.getBlockState(north).getBlock().getFriction();
             if (Float.compare(neighSlip, 1f) < 0) return true;
 
             final BlockPos west = north.west();
-            if (Double.compare(west.getZ() + 1, feat.z - playerAABB.getZLength() / 2) > 0) {
-                final float neighSlipWest = world.getBlockState(west).getBlock().getSlipperiness();
+            if (Double.compare(west.getZ() + 1, feat.z - playerAABB.getZsize() / 2) > 0) {
+                final float neighSlipWest = world.getBlockState(west).getBlock().getFriction();
                 if (Float.compare(neighSlipWest, 1f) < 0) return true;
             }
             final BlockPos east = north.east();
-            if (Double.compare(east.getZ(), feat.z + playerAABB.getZLength() / 2) < 0) {
-                final float neighSlipEast = world.getBlockState(east).getBlock().getSlipperiness();
+            if (Double.compare(east.getZ(), feat.z + playerAABB.getZsize() / 2) < 0) {
+                final float neighSlipEast = world.getBlockState(east).getBlock().getFriction();
                 if (Float.compare(neighSlipEast, 1f) < 0) return true;
             }
 
         }
         final BlockPos west = e.west();
-        if (Double.compare(west.getZ() + 1, feat.z - playerAABB.getZLength() / 2) > 0) {
-            final float neighSlip = world.getBlockState(west).getBlock().getSlipperiness();
+        if (Double.compare(west.getZ() + 1, feat.z - playerAABB.getZsize() / 2) > 0) {
+            final float neighSlip = world.getBlockState(west).getBlock().getFriction();
             if (Float.compare(neighSlip, 1f) < 0) return true;
 
             //no check for north because already checked as west in north
             final BlockPos south = west.south();
-            if (Double.compare(south.getZ(), feat.z + playerAABB.getZLength() / 2) < 0) {
-                final float neighSlipSouth = world.getBlockState(south).getBlock().getSlipperiness();
+            if (Double.compare(south.getZ(), feat.z + playerAABB.getZsize() / 2) < 0) {
+                final float neighSlipSouth = world.getBlockState(south).getBlock().getFriction();
                 if (Float.compare(neighSlipSouth, 1f) < 0) return true;
             }
         }
 
         final BlockPos south = e.south();
-        if (Double.compare(south.getZ(), feat.z + playerAABB.getZLength() / 2) < 0) {
-            final float neighSlip = world.getBlockState(south).getBlock().getSlipperiness();
+        if (Double.compare(south.getZ(), feat.z + playerAABB.getZsize() / 2) < 0) {
+            final float neighSlip = world.getBlockState(south).getBlock().getFriction();
             if (Float.compare(neighSlip, 1f) < 0) return true;
 
             //same here
             final BlockPos east = south.east();
-            if (Double.compare(east.getZ(), feat.z + playerAABB.getZLength() / 2) < 0) {
-                final float neighSlipEast = world.getBlockState(east).getBlock().getSlipperiness();
+            if (Double.compare(east.getZ(), feat.z + playerAABB.getZsize() / 2) < 0) {
+                final float neighSlipEast = world.getBlockState(east).getBlock().getFriction();
                 if (Float.compare(neighSlipEast, 1f) < 0) return true;
             }
         }
         final BlockPos east = e.east();
-        if (Double.compare(east.getZ(), feat.z + playerAABB.getZLength() / 2) < 0) {
-            final float neighSlip = world.getBlockState(east).getBlock().getSlipperiness();
+        if (Double.compare(east.getZ(), feat.z + playerAABB.getZsize() / 2) < 0) {
+            final float neighSlip = world.getBlockState(east).getBlock().getFriction();
             if (Float.compare(neighSlip, 1f) < 0) return true;
         }
 
@@ -402,23 +407,23 @@ public class CSAlgorithm {
     }
 
     /*
-    public static boolean isOnGround(final Vec3d feat, final World world, final Box playerAABB) {
-        final BlockPos e = new BlockPos(feat.x, feat.y - 0.5000001, feat.z); //TODO: look at blocks ahead
-        final float slip = world.getBlockState(e).getBlock().getSlipperiness();
+    public static boolean isOnGround(final Vec3 feat, final Level world, final AABB playerAABB) {
+        final BlockPos e = BlockPos.containing(feat.x, feat.y - 0.5000001, feat.z); //TODO: look at blocks ahead
+        final float slip = world.getBlockState(e).getBlock().getFriction();
         if (Float.compare(slip, 1f) < 0) return true;
         return isOnGround(feat, world, playerAABB, slip);
     }*/
 
     //TODO: prevent dupe calls of getBlockState when using isOnGround & getSlipperiness at the same time
-    public static double getM(final Axis axis, final float startYaw, final Vec3d feat, final World world, final Box playerAABB, final boolean IS_RUNNING) {
+    public static double getM(final Axis axis, final float startYaw, final Vec3 feat, final Level world, final AABB playerAABB, final boolean IS_RUNNING) {
         final boolean ON_GROUND = isOnGround(feat, world, playerAABB);
         DebugPrint.println("isOnGround: " + ON_GROUND);
         final float MOVEMENT_SPEED = IS_RUNNING ? 0.13000001f : 0.1f;
         final float SLIPPERINESS = getSlipperiness(feat, world);
         DebugPrint.println("SLIPPERINESS: " + SLIPPERINESS);
-        if (axis.equals(Axis.X)) return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)MathHelper.sin(startYaw * 0.017453292F);
-        return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)MathHelper.cos(startYaw * 0.017453292F);
-        //return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (axis.equals(Axis.X) ? (double)MathHelper.sin(yaw * 0.017453292F) : (double)MathHelper.cos(yaw * 0.017453292F));
+        if (axis.equals(Axis.X)) return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)Mth.sin(startYaw * 0.017453292F);
+        return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)Mth.cos(startYaw * 0.017453292F);
+        //return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (axis.equals(Axis.X) ? (double)Mth.sin(yaw * 0.017453292F) : (double)Mth.cos(yaw * 0.017453292F));
     }
 
     //final double startTick, final double endTick, final double pointPos, final double playerVel, final double playerPos, final Axis axis, final float slipperiness, final boolean ON_GROUND, final boolean IS_RUNNING
@@ -426,9 +431,9 @@ public class CSAlgorithm {
         DebugPrint.println("isOnGround: " + ON_GROUND);
         final float MOVEMENT_SPEED = IS_RUNNING ? 0.13000001f : 0.1f;
         DebugPrint.println("SLIPPERINESS: " + SLIPPERINESS);
-        if (axis.equals(Axis.X)) return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)MathHelper.sin(startYaw * 0.017453292F);
-        return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)MathHelper.cos(startYaw * 0.017453292F);
-        //return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (axis.equals(Axis.X) ? (double)MathHelper.sin(yaw * 0.017453292F) : (double)MathHelper.cos(yaw * 0.017453292F));
+        if (axis.equals(Axis.X)) return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)Mth.sin(startYaw * 0.017453292F);
+        return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)Mth.cos(startYaw * 0.017453292F);
+        //return INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (axis.equals(Axis.X) ? (double)Mth.sin(yaw * 0.017453292F) : (double)Mth.cos(yaw * 0.017453292F));
     }
 
 
@@ -438,7 +443,7 @@ public class CSAlgorithm {
         if (deltaTick < 0) return currentPosX;
         //TODO: neglegtable speed limit
         final float MOVEMENT_SPEED = IS_RUNNING ? 0.13000001f : 0.1f;
-        final double mX = INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)MathHelper.sin(startYaw * 0.017453292F);
+        final double mX = INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)Mth.sin(startYaw * 0.017453292F);
         float q = ON_GROUND ? SLIPPERINESS * 0.91F : 0.91F;
         return currentPosX + currentVelX * (Math.pow(q, deltaTick+1) - 1) / (q-1) + mX / (q-1) * (deltaTick + 1 - (Math.pow(q, deltaTick+2)-q)/(q-1));
 
@@ -448,15 +453,15 @@ public class CSAlgorithm {
 
         //return 0;
         //return currentPosX + deltaTick * currentVelX;
-        /*BlockPos e = new BlockPos(player.getPos().x, player.getBoundingBox().minY - 0.5000001, player.getPos().z); //TODO: look at blocks ahead
-        float slipperiness = world.getBlockState(e).getBlock().getSlipperiness();
+        /*BlockPos e = new BlockPos(player.position().x, player.getBoundingBox().minY - 0.5000001, player.position().z); //TODO: look at blocks ahead
+        float slipperiness = world.getBlockState(e).getBlock().getFriction();
         final float q = player.isOnGround() ? slipperiness * 0.91F : 0.91F;
         double movementInputZ = player.forwardSpeed;
                               1 / (1 - q) * (v_0 *         (1 - Math.pow(q, t))        + m  * (-t +         ((1 - Math.pow(q,            t+1))/(1-q)) - 1))
-        final double mX = movementInputZ * (player.isOnGround() ? player.getMovementSpeed() * (0.21600002F / (slipperiness * slipperiness * slipperiness)) : player.flyingSpeed) * (double) MathHelper.sin(player.getYaw() * 0.017453292F);
+        final double mX = movementInputZ * (player.isOnGround() ? player.getMovementSpeed() * (0.21600002F / (slipperiness * slipperiness * slipperiness)) : player.flyingSpeed) * (double) Mth.sin(player.getYaw() * 0.017453292F);
         return currentPosX + 1 / (1 - q) * (currentVelX * (1 - Math.pow(q, deltaTick)) + mX * (-deltaTick + ((1 - Math.pow(q, deltaTick + 1)) / (1 - q)) - 1));*/
 
-        //final double mX = movementInputZ * (mod.getPlayer().isOnGround() ? DEFAULT_MOVEMENT_SPEED * (0.21600002F / (slipperiness * slipperiness * slipperiness)) : mod.getPlayer().flyingSpeed) * (double)MathHelper.sin(mod.getPlayer().getYaw() * 0.017453292F);
+        //final double mX = movementInputZ * (mod.getPlayer().isOnGround() ? DEFAULT_MOVEMENT_SPEED * (0.21600002F / (slipperiness * slipperiness * slipperiness)) : mod.getPlayer().flyingSpeed) * (double)Mth.sin(mod.getPlayer().getYaw() * 0.017453292F);
 
 
     }
@@ -473,21 +478,21 @@ public class CSAlgorithm {
         if (deltaTick < 0) return currentPosZ;
         //TODO: neglegtable speed limit
         final float MOVEMENT_SPEED = IS_RUNNING ? 0.13000001f : 0.1f;
-        final double mZ = INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)MathHelper.cos(startYaw * 0.017453292F);
+        final double mZ = INPUT_CONSTANT * (ON_GROUND ? MOVEMENT_SPEED * (0.21600002F / (SLIPPERINESS * SLIPPERINESS * SLIPPERINESS)) : DEFAULT_FLYING_SPEED) * (double)Mth.cos(startYaw * 0.017453292F);
         float q = ON_GROUND ? SLIPPERINESS * 0.91F : 0.91F;
         return currentPosZ + currentVelZ * (Math.pow(q, deltaTick+1) - 1) / (q-1) - mZ / (q-1) * (deltaTick + 1 - (Math.pow(q, deltaTick+2)-q)/(q-1));
         //return currentPosZ + tracePlayerPosZDelta(mZ, q, currentVelZ, deltaTick); //TODO: try me
     }
 
-    //private static double tracePlayerPosZ(final double currentVelZ, final double currentPosZ, final double deltaTick/*, final PlayerEntity player, final World world*/) {
+    //private static double tracePlayerPosZ(final double currentVelZ, final double currentPosZ, final double deltaTick/*, final PlayerEntity player, final Level world*/) {
     //    return 0;
-        /*BlockPos e = new BlockPos(player.getPos().x, player.getBoundingBox().minY - 0.5000001, player.getPos().z); //TODO: look at blocks ahead
-        float slipperiness = world.getBlockState(e).getBlock().getSlipperiness();
+        /*BlockPos e = new BlockPos(player.position().x, player.getBoundingBox().minY - 0.5000001, player.position().z); //TODO: look at blocks ahead
+        float slipperiness = world.getBlockState(e).getBlock().getFriction();
         final float q = player.isOnGround() ? slipperiness * 0.91F : 0.91F;
         double movementInputZ = player.forwardSpeed;
-        final double mZ = movementInputZ * (player.isOnGround() ? player.getMovementSpeed() * (0.21600002F / (slipperiness * slipperiness * slipperiness)) : player.flyingSpeed) * (double) MathHelper.cos(player.getYaw() * 0.017453292F);
+        final double mZ = movementInputZ * (player.isOnGround() ? player.getMovementSpeed() * (0.21600002F / (slipperiness * slipperiness * slipperiness)) : player.flyingSpeed) * (double) Mth.cos(player.getYaw() * 0.017453292F);
         return currentPosZ + currentVelZ * ((1-Math.pow(q,deltaTick))/(1-q)) + ((mZ*deltaTick)/(1-q)) - ((mZ)/(1-q)) * ((1-Math.pow(q,deltaTick+1))/(1-q)) + mZ/(1-q);*/
-    //final double mZ = movementInputZ * (mod.getPlayer().isOnGround() ? mod.getPlayer().getMovementSpeed() * (0.21600002F / (slipperiness * slipperiness * slipperiness)) : mod.getPlayer().flyingSpeed) * (double)MathHelper.cos(mod.getPlayer().getYaw() * 0.017453292F);
+    //final double mZ = movementInputZ * (mod.getPlayer().isOnGround() ? mod.getPlayer().getMovementSpeed() * (0.21600002F / (slipperiness * slipperiness * slipperiness)) : mod.getPlayer().flyingSpeed) * (double)Mth.cos(mod.getPlayer().getYaw() * 0.017453292F);
 
     //}
 
@@ -778,9 +783,9 @@ public class CSAlgorithm {
     }
 
     /*public static CollisionFeedbackXZ calculateCollisionsXZ(final double endTick, final VecXZ arrowVel,
-                                                            final VecXZ arrowPos, final Optional<VecXZ> optPlayerVel, final Vec3d playerStartPos,
-                                                            final Box playerAABB, final Vec3d origin, final Vec3d target,
-                                                            final World world){
+                                                            final VecXZ arrowPos, final Optional<VecXZ> optPlayerVel, final Vec3 playerStartPos,
+                                                            final AABB playerAABB, final Vec3 origin, final Vec3 target,
+                                                            final Level world){
         final float yaw = YawHelper.vecToYaw(origin, target);
         return calculateCollisionsXZ(endTick, arrowVel, arrowPos, optPlayerVel, playerStartPos, playerAABB, yaw, origin.distanceTo(target), world);
     }*/
@@ -862,7 +867,7 @@ public class CSAlgorithm {
 
     private static CollisionFeedback getCollisionFeedbackFromSplitters(final VecXZ arrowPosXZ, final VecXZ arrowVelXZ, final TreeMap<Double, Splitter> centerSplitters,
                                                                        final List<NSLSplitter> nslSplitters, final Axis axis,
-                                                                       final Optional<VecXZ> optPlayerVel, final double endTick, final Vec3d playerStartPos, final Box playerAABB) {
+                                                                       final Optional<VecXZ> optPlayerVel, final double endTick, final Vec3 playerStartPos, final AABB playerAABB) {
         final long nanos4 = System.nanoTime();
         final List<Interval<Double>> ivalsList = new ArrayList<>();
         double localArrowStartPos = axis.equals(Axis.X) ? arrowPosXZ.getX() : arrowPosXZ.getZ();
@@ -904,7 +909,7 @@ public class CSAlgorithm {
                     BowArrowIntersectionTracer.tracePosZ(arrowVel, arrowPos, localEndTick);
             DebugPrint.println("localArrowEndPos: " + localArrowEndPos);
 
-            final double halfPlayerLen = (isAxisX ? playerAABB.getXLength() / 2 : playerAABB.getZLength() / 2);
+            final double halfPlayerLen = (isAxisX ? playerAABB.getXsize() / 2 : playerAABB.getZsize() / 2);
 
             final double localLowerPlane = localPlayerStartPos - halfPlayerLen;
             final double localHigherPlane = localPlayerStartPos + halfPlayerLen;
@@ -972,9 +977,9 @@ public class CSAlgorithm {
     public static final int DIST = 70;
 
     public static CollisionFeedbackXZ calculateCollisionsXZ(final double endTick, final VecXZ arrowVel,
-                                                            final VecXZ arrowPos, final Optional<VecXZ> optPlayerVel, final Vec3d playerStartPos,
-                                                            final Box playerAABB, final float yaw,
-                                                            final World world, final Vec3d unpreciseEndSoilPos){
+                                                            final VecXZ arrowPos, final Optional<VecXZ> optPlayerVel, final Vec3 playerStartPos,
+                                                            final AABB playerAABB, final float yaw,
+                                                            final Level world, final Vec3 unpreciseEndSoilPos){
         final long nanos1 = System.nanoTime();
         DebugPrint.println("Called calculateCollisionsXZ");
         DebugPrint.println("endTick: " + endTick);
@@ -983,23 +988,23 @@ public class CSAlgorithm {
 
         //final VecXZ arrowVel = new VecXZ(arrowVelWithoutQ.getX() * q, arrowVelWithoutQ.getZ() * q);
 
-        final Vec3d rawYawVec3d = YawHelper.yawToVec(yaw);
-        final Vec3d normalizedYawVec3d = rawYawVec3d.normalize();
+        final Vec3 rawYawVec3d = YawHelper.yawToVec(yaw);
+        final Vec3 normalizedYawVec3d = rawYawVec3d.normalize();
         //FIXME: SOMETIMES EXPANSION AT WRONG DIRECTION?? when going from 70 down to zero, the path array instead goes bigger towards 200
         //gggggggggg
-        //final Vec3d unpreciseEndSoilPosWithoutY = normalizedYawVec3d.multiply(unpreciseEndPosDistanceMultiplicator);
+        //final Vec3 unpreciseEndSoilPosWithoutY = normalizedYawVec3d.multiply(unpreciseEndPosDistanceMultiplicator);
         //DebugPrint.println("unpreciseEndSoilPosWithoutY: " + unpreciseEndSoilPosWithoutY.toString());
-        //final Vec3d unpreciseEndSoilPos = new Vec3d(unpreciseEndSoilPosWithoutY.getX(), playerStartPos.getY(), unpreciseEndSoilPosWithoutY.getZ());
+        //final Vec3 unpreciseEndSoilPos = new Vec3(unpreciseEndSoilPosWithoutY.getX(), playerStartPos.y, unpreciseEndSoilPosWithoutY.getZ());
         DebugPrint.println("unpreciseEndSoilPos: " + unpreciseEndSoilPos.toString());
-        final BlockPos unpreciseEndSoilBlock = new BlockPos(unpreciseEndSoilPos);
+        final BlockPos unpreciseEndSoilBlock = BlockPos.containing(unpreciseEndSoilPos);
         DebugPrint.println("unpreciseEndSoilBlock: " + unpreciseEndSoilBlock.toString());
 
         //FIXME: Je nach startpunkt wird falsch gerundet
         //final boolean shouldCeilX =
-        //final BlockPos startSoilBlockBelowFeet = new BlockPos(Double.compare(playerStartPos.getX(), 0) < 0 ? Math.cei).down();
+        //final BlockPos startSoilBlockBelowFeet = new BlockPos(Double.compare(playerStartPos.x, 0) < 0 ? Math.cei).down();
         //DebugPrint.println("startSoilBlockBelowFeet: " + startSoilBlockBelowFeet.toString());
 
-        final List<BlockPos> path = FloatingPointBresenham.floatingPointBresenham((int)((int)playerStartPos.getY() - 0.6), playerStartPos.getX(), playerStartPos.getZ(), unpreciseEndSoilPos.getX(), unpreciseEndSoilPos.getZ()); //FIXME: Y-1? Probably too much
+        final List<BlockPos> path = FloatingPointBresenham.floatingPointBresenham((int)((int)playerStartPos.y - 0.6), playerStartPos.x, playerStartPos.z, unpreciseEndSoilPos.x, unpreciseEndSoilPos.z); //FIXME: Y-1? Probably too much
         //System.out.print("path elements: "); for (final BlockPos bp : path) System.out.print(bp.toString()); DebugPrint.println("");
         System.out.println("path size: " + path.size());
         final List<SlipperinessSpot> spots = new ArrayList<>();
@@ -1017,7 +1022,7 @@ public class CSAlgorithm {
         final TreeMap<Double, Splitter> centerSplitters = new TreeMap<>();
         final List<NSLSplitter> nslSplittersX = new ArrayList<>();
         final List<NSLSplitter> nslSplittersZ = new ArrayList<>();
-        final VecXZ preciseCenterPlaneEnd = SlipperinessSplitter.slipperinessSplitter(new VecXZ(playerStartPos.getX(), playerStartPos.getZ()), spots, endTick, optPlayerVel, yaw, centerSplitters, nslSplittersX, nslSplittersZ);
+        final VecXZ preciseCenterPlaneEnd = SlipperinessSplitter.slipperinessSplitter(new VecXZ(playerStartPos.x, playerStartPos.z), spots, endTick, optPlayerVel, yaw, centerSplitters, nslSplittersX, nslSplittersZ);
         DebugPrint.println("nslSplittersX size: " + nslSplittersX.size());
         DebugPrint.println("nslSplittersZ size: " + nslSplittersZ.size());
         DebugPrint.println("centerSplitters size: " + centerSplitters.size());
@@ -1213,9 +1218,9 @@ public class CSAlgorithm {
         return collisionFeedback;//*/ return null;
     }
 
-    public static CollisionFeedback calculateCollisionsY(final double startTick, final double endTick, final Vec3d arrowVel,
-                                                         final Vec3d vecArrowPos, final Vec3d playerVel, final Vec3d vecPlayerStartPos,
-                                                         final Box playerAABB, final boolean optimized) {
-        return CSAlgorithmY.calculateCollisionY(startTick, endTick, arrowVel.getY(), vecArrowPos.getY(), playerVel.getY(), vecPlayerStartPos.getY(), playerAABB, optimized);
+    public static CollisionFeedback calculateCollisionsY(final double startTick, final double endTick, final Vec3 arrowVel,
+                                                         final Vec3 vecArrowPos, final Vec3 playerVel, final Vec3 vecPlayerStartPos,
+                                                         final AABB playerAABB, final boolean optimized) {
+        return CSAlgorithmY.calculateCollisionY(startTick, endTick, arrowVel.y, vecArrowPos.y, playerVel.y, vecPlayerStartPos.y, playerAABB, optimized);
     }
 }

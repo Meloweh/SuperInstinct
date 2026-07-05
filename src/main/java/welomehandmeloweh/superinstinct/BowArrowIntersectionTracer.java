@@ -17,12 +17,12 @@
 
 package welomehandmeloweh.superinstinct;
 
-import net.minecraft.entity.projectile.ArrowEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Level;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -137,23 +137,23 @@ public final class BowArrowIntersectionTracer {
         maxZ
     }*/
 
-    public static CollisionFeedback calculateCollisionY(ArrowEntity arrow, Box playerAABB) {
+    public static CollisionFeedback calculateCollisionY(Arrow arrow, AABB playerAABB) {
         DebugPrint.println("calculateCollisionY without movement");
         // up to 2 collisions per y-plane
-        //final double[] minY = getIntersectionY(arrow.getVelocity().getY(), arrow.getBoundingBox().getCenter().getY(), playerAABB.minY);
-        //final double[] maxY = getIntersectionY(arrow.getVelocity().getY(), arrow.getBoundingBox().getCenter().getY(), playerAABB.maxY);
+        //final double[] minY = getIntersectionY(arrow.getDeltaMovement().y, arrow.getBoundingBox().getCenter().y, playerAABB.minY);
+        //final double[] maxY = getIntersectionY(arrow.getDeltaMovement().y, arrow.getBoundingBox().getCenter().y, playerAABB.maxY);
 
         /*final ThreadContainer<double[]> containerMinY = new ThreadContainer<>();
         final Thread threadMinY = new Thread(() -> {
             final long nanos = System.nanoTime();
-            final double[] minY = getIntersectionY(arrow.getVelocity().getY(), arrow.getBoundingBox().getCenter().getY(), playerAABB.minY);
+            final double[] minY = getIntersectionY(arrow.getDeltaMovement().y, arrow.getBoundingBox().getCenter().y, playerAABB.minY);
             System.out.println("calculateCollisionY threadMinY: " + (System.nanoTime()-nanos));
             containerMinY.setTraceResult(minY);
         }); threadMinY.start();
 
         final ThreadContainer<double[]> containerMaxY = new ThreadContainer<>();
         final Thread threadMaxY = new Thread(() -> {
-            final double[] maxY = getIntersectionY(arrow.getVelocity().getY(), arrow.getBoundingBox().getCenter().getY(), playerAABB.maxY);
+            final double[] maxY = getIntersectionY(arrow.getDeltaMovement().y, arrow.getBoundingBox().getCenter().y, playerAABB.maxY);
             containerMaxY.setTraceResult(maxY);
         }); threadMaxY.start();
 
@@ -164,8 +164,8 @@ public final class BowArrowIntersectionTracer {
             throw new RuntimeException(e);
         }*/
 
-        final double[] minY = getIntersectionY(arrow.getVelocity().getY(), arrow.getBoundingBox().getCenter().getY(), playerAABB.minY);
-        final double[] maxY = getIntersectionY(arrow.getVelocity().getY(), arrow.getBoundingBox().getCenter().getY(), playerAABB.maxY);
+        final double[] minY = getIntersectionY(arrow.getDeltaMovement().y, arrow.getBoundingBox().getCenter().y, playerAABB.minY);
+        final double[] maxY = getIntersectionY(arrow.getDeltaMovement().y, arrow.getBoundingBox().getCenter().y, playerAABB.maxY);
 
         final double minYminus1 = minY[0];
         final double minY0 = minY[1];
@@ -220,7 +220,7 @@ public final class BowArrowIntersectionTracer {
             maxIntv_of_maxY = sortedValues.get(3);
             // vergleich 1ne ebene mit pfeil start pos => was nachher rauskommt eintritt obere ebene oder untere
             enteringPlaneMax = Direction.DOWN;
-            if (Double.compare(arrow.getY() + arrow.getBoundingBox().getCenter().getY(), playerAABB.maxY) >= 0) {
+            if (Double.compare(arrow.getY() + arrow.getBoundingBox().getCenter().y, playerAABB.maxY) >= 0) {
                 enteringPlaneMax = Direction.UP;
             }
             DebugPrint.println("/ Von oben hoch und irgendwann wieder runter durch y1&2; Bzw. ist auch Fall von oben runter einfach gesagt. // Außerdem von unten durch min Ebene aber nicht mehr max Ebene und wieder runter.");
@@ -266,7 +266,7 @@ public final class BowArrowIntersectionTracer {
         Z
     }
 
-    public static CollisionFeedback calculateCollisionXZ(final double x1, final double x2, final ArrowEntity arrow, final Box playerAABB, final DirXZ dir) {
+    public static CollisionFeedback calculateCollisionXZ(final double x1, final double x2, final Arrow arrow, final AABB playerAABB, final DirXZ dir) {
         //xCollision
         // order points of time
         // special cases: arrow does not collide with planes --> result either negative number or NaN
@@ -347,17 +347,17 @@ public final class BowArrowIntersectionTracer {
     }
 
     //FIXME: Build independence from AABB location 22.11.22
-    public static CollisionFeedback calculateCollisionX(ArrowEntity arrow, Box playerAABB) {
+    public static CollisionFeedback calculateCollisionX(Arrow arrow, AABB playerAABB) {
         DebugPrint.println("calculateCollisionX without movement");
         // collision with x-plane (in ticks)
-        //final double x1 = getIntersectionX(arrow.getVelocity().getX(), arrow.getX(), playerAABB.minX);
-        //final double x2 = getIntersectionX(arrow.getVelocity().getX(), arrow.getX(), playerAABB.maxX);
+        //final double x1 = getIntersectionX(arrow.getDeltaMovement().x, arrow.getX(), playerAABB.minX);
+        //final double x2 = getIntersectionX(arrow.getDeltaMovement().x, arrow.getX(), playerAABB.maxX);
 
         /*
         final ThreadContainer<Double> containerX1 = new ThreadContainer<>();
         final Thread threadX1 = new Thread(() -> {
             final long nanos = System.nanoTime();
-            final double x1 = getIntersectionX(arrow.getVelocity().getX(), arrow.getX(), playerAABB.minX);
+            final double x1 = getIntersectionX(arrow.getDeltaMovement().x, arrow.getX(), playerAABB.minX);
             System.out.println("calculateCollisionX threadX1: " + (System.nanoTime()-nanos));
             containerX1.setTraceResult(x1);
         }); threadX1.start();
@@ -365,7 +365,7 @@ public final class BowArrowIntersectionTracer {
         final ThreadContainer<Double> containerX2 = new ThreadContainer<>();
         final Thread threadX2 = new Thread(() -> {
             final long nanos = System.nanoTime();
-            final double x2 = getIntersectionX(arrow.getVelocity().getX(), arrow.getX(), playerAABB.maxX);
+            final double x2 = getIntersectionX(arrow.getDeltaMovement().x, arrow.getX(), playerAABB.maxX);
             System.out.println("calculateCollisionX threadX2: " + (System.nanoTime()-nanos));
             containerX2.setTraceResult(x2);
         }); threadX2.start();
@@ -377,8 +377,8 @@ public final class BowArrowIntersectionTracer {
             throw new RuntimeException(e);
         }*/
 
-        final double x1 = getIntersectionX(arrow.getVelocity().getX(), arrow.getX(), playerAABB.minX);
-        final double x2 = getIntersectionX(arrow.getVelocity().getX(), arrow.getX(), playerAABB.maxX);
+        final double x1 = getIntersectionX(arrow.getDeltaMovement().x, arrow.getX(), playerAABB.minX);
+        final double x2 = getIntersectionX(arrow.getDeltaMovement().x, arrow.getX(), playerAABB.maxX);
 
         DebugPrint.println("x1: " + x1);
         DebugPrint.println("x2: " + x2);
@@ -386,16 +386,16 @@ public final class BowArrowIntersectionTracer {
     }
 
     //FIXME: Build independence from AABB location 22.11.22
-    public static CollisionFeedback calculateCollisionZ(ArrowEntity arrow, Box playerAABB) {
+    public static CollisionFeedback calculateCollisionZ(Arrow arrow, AABB playerAABB) {
         DebugPrint.println("calculateCollisionZ without movement");
         // collision with z-plane (in ticks)
-        //final double z1 = getIntersectionZ(arrow.getVelocity().getZ(), arrow.getZ(), playerAABB.minZ);
-        //final double z2 = getIntersectionZ(arrow.getVelocity().getZ(), arrow.getZ(), playerAABB.maxZ);
+        //final double z1 = getIntersectionZ(arrow.getDeltaMovement().z, arrow.getZ(), playerAABB.minZ);
+        //final double z2 = getIntersectionZ(arrow.getDeltaMovement().z, arrow.getZ(), playerAABB.maxZ);
 
         /*final ThreadContainer<Double> containerZ1 = new ThreadContainer<>();
         final Thread threadZ1 = new Thread(() -> {
             final long nanos = System.nanoTime();
-            final double z1 = getIntersectionZ(arrow.getVelocity().getZ(), arrow.getZ(), playerAABB.minZ);
+            final double z1 = getIntersectionZ(arrow.getDeltaMovement().z, arrow.getZ(), playerAABB.minZ);
             System.out.println("calculateCollisionZ threadX1: " + (System.nanoTime()-nanos));
             containerZ1.setTraceResult(z1);
         }); threadZ1.start();
@@ -403,7 +403,7 @@ public final class BowArrowIntersectionTracer {
         final ThreadContainer<Double> containerZ2 = new ThreadContainer<>();
         final Thread threadZ2 = new Thread(() -> {
             final long nanos = System.nanoTime();
-            final double z2 = getIntersectionZ(arrow.getVelocity().getZ(), arrow.getZ(), playerAABB.maxZ);
+            final double z2 = getIntersectionZ(arrow.getDeltaMovement().z, arrow.getZ(), playerAABB.maxZ);
             System.out.println("calculateCollisionZ threadX1: " + (System.nanoTime()-nanos));
             containerZ2.setTraceResult(z2);
         }); threadZ2.start();
@@ -415,8 +415,8 @@ public final class BowArrowIntersectionTracer {
             throw new RuntimeException(e);
         }*/
 
-        final double z1 = getIntersectionZ(arrow.getVelocity().getZ(), arrow.getZ(), playerAABB.minZ);
-        final double z2 = getIntersectionZ(arrow.getVelocity().getZ(), arrow.getZ(), playerAABB.maxZ);
+        final double z1 = getIntersectionZ(arrow.getDeltaMovement().z, arrow.getZ(), playerAABB.minZ);
+        final double z2 = getIntersectionZ(arrow.getDeltaMovement().z, arrow.getZ(), playerAABB.maxZ);
 
         DebugPrint.println("z1: " + z1);
         DebugPrint.println("z2: " + z2);
@@ -501,8 +501,8 @@ public final class BowArrowIntersectionTracer {
     public static TraceResult getTraceResultFromFeedback(final CollisionFeedback feedbackX,
                                                           final CollisionFeedback feedbackY,
                                                           final CollisionFeedback feedbackZ,
-                                                          final ArrowEntity arrow,
-                                                          final Box box,
+                                                          final Arrow arrow,
+                                                          final AABB box,
                                                           final double startTick, final double endTick) {
         //final FeedbackXYZ feedback = new FeedbackXYZ(feedbackX, feedbackY, feedbackZ);
         //final Interval<Long> first = calcFinalCollisionInterval(feedback, true);
@@ -537,8 +537,8 @@ public final class BowArrowIntersectionTracer {
         //TODO essential: abrunden der Intervalle erst nach bestimmen der entering plane (sonst wissen wir bei gleichem gerundeten Eintrittstick nicht, wo wir den Blockier-Block setzen müssen)
     }
 
-    public static TraceResult calculateCollision(final ArrowEntity arrow, final BlockPos pos, final CollisionFeedback feedbackY) {
-        Box box = new Box(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1);
+    public static TraceResult calculateCollision(final Arrow arrow, final BlockPos pos, final CollisionFeedback feedbackY) {
+        AABB box = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1);
         return getTraceResultFromFeedback(calculateCollisionX(arrow, box), feedbackY, calculateCollisionZ(arrow, box), arrow, box, 0d, 200d);
         /*final FeedbackXYZ feedback = new FeedbackXYZ(calculateCollisionX(arrow, box), feedbackY, calculateCollisionZ(arrow, box));
         final Interval<Long> first = calcFinalCollisionInterval(feedback, true);
@@ -548,7 +548,7 @@ public final class BowArrowIntersectionTracer {
 
     public static final double APPROX_WALKING_DIST = 0.21585d;
 
-    public static TraceResult calculateCollision(final ArrowEntity arrow, final Box playerAABB, final Vec3d manualPlayerVel, final Vec3d playerStartPos, final Vec3d target, final World world, final SimMovementState sms) {
+    public static TraceResult calculateCollision(final Arrow arrow, final AABB playerAABB, final Vec3 manualPlayerVel, final Vec3 playerStartPos, final Vec3 target, final Level world, final SimMovementState sms) {
         try {
             DebugPrint.println("playerStartPos: " + playerStartPos.toString());
             final float yaw = YawHelper.vecToYaw(playerStartPos, target);
@@ -568,24 +568,24 @@ public final class BowArrowIntersectionTracer {
         return null;
     }
 
-    public static TraceResult calculateCollision(final ArrowEntity arrow, final Box playerAABB, final Vec3d manualPlayerVel/*, final Box playerAABB*//*, final double startTick*/,
-                                                       final double endTick, final float yaw, final Vec3d playerStartPos, final World world, final SimMovementState sms, final Vec3d target) {
+    public static TraceResult calculateCollision(final Arrow arrow, final AABB playerAABB, final Vec3 manualPlayerVel/*, final AABB playerAABB*//*, final double startTick*/,
+                                                       final double endTick, final float yaw, final Vec3 playerStartPos, final Level world, final SimMovementState sms, final Vec3 target) {
         DebugPrint.println("calculateCollision executed");
         final long totalnanos = System.nanoTime();
-        //final Box playerAABB = player.getBoundingBox();
-        //final Box expandedPlayerAABB = playerAABB.expand(0.2f);
-        final Box expandedPlayerAABB = playerAABB.expand(0.45f); //FIXME: actually or perhaps, actually 0.55f... maybe idk
+        //final AABB playerAABB = player.getBoundingBox();
+        //final AABB expandedPlayerAABB = playerAABB.inflate(0.2f);
+        final AABB expandedPlayerAABB = playerAABB.inflate(0.45f); //FIXME: actually or perhaps, actually 0.55f... maybe idk
 
         final long nanosy = System.nanoTime();
-        final CollisionFeedback cfy = (!sms.equals(SimMovementState.SIM_STAND) && Double.compare(Math.abs(manualPlayerVel.getY()), 0.1d) > 0) ? CSAlgorithm.calculateCollisionsY(0, endTick, arrow.getVelocity(), arrow.getBoundingBox().getCenter(), manualPlayerVel, playerStartPos, expandedPlayerAABB, true) : calculateCollisionY(arrow, expandedPlayerAABB);
+        final CollisionFeedback cfy = (!sms.equals(SimMovementState.SIM_STAND) && Double.compare(Math.abs(manualPlayerVel.y), 0.1d) > 0) ? CSAlgorithm.calculateCollisionsY(0, endTick, arrow.getDeltaMovement(), arrow.getBoundingBox().getCenter(), manualPlayerVel, playerStartPos, expandedPlayerAABB, true) : calculateCollisionY(arrow, expandedPlayerAABB);
         System.out.println("nanosy: " + (System.nanoTime()-nanosy));
 
-        if (!sms.equals(SimMovementState.SIM_STAND) && (Double.compare(Math.abs(manualPlayerVel.getX()), 0.003d) >= 0 || Double.compare(Math.abs(manualPlayerVel.getZ()), 0.003d) >= 0) || sms.equals(SimMovementState.SIM_MOVE)) {
-            //                                                                       endTick, arrowVel,              arrowPos,            optPlayerVel, playerStartPos,playerAABB, yaw, unpreciseEndPosDistanceMultiplicator,final World world
-            final Optional<VecXZ> optManualPlayerVel = Optional.of(new VecXZ(manualPlayerVel.getX(), manualPlayerVel.getZ()));
+        if (!sms.equals(SimMovementState.SIM_STAND) && (Double.compare(Math.abs(manualPlayerVel.x), 0.003d) >= 0 || Double.compare(Math.abs(manualPlayerVel.z), 0.003d) >= 0) || sms.equals(SimMovementState.SIM_MOVE)) {
+            //                                                                       endTick, arrowVel,              arrowPos,            optPlayerVel, playerStartPos,playerAABB, yaw, unpreciseEndPosDistanceMultiplicator,final Level world
+            final Optional<VecXZ> optManualPlayerVel = Optional.of(new VecXZ(manualPlayerVel.x, manualPlayerVel.z));
             //FIXME: ok so we choose to have manual player vel but not manual arrow vel
-            final VecXZ arrowVelXZ = new VecXZ(arrow.getVelocity().getX(), arrow.getVelocity().getZ());
-            final VecXZ arrowPosXZ = new VecXZ(arrow.getPos().getX(), arrow.getPos().getZ());
+            final VecXZ arrowVelXZ = new VecXZ(arrow.getDeltaMovement().x, arrow.getDeltaMovement().z);
+            final VecXZ arrowPosXZ = new VecXZ(arrow.position().x, arrow.position().z);
 
             final long nanos = System.nanoTime();
             final CollisionFeedbackXZ feedbackXZ = CSAlgorithm.calculateCollisionsXZ(endTick, arrowVelXZ, arrowPosXZ, optManualPlayerVel, playerStartPos, expandedPlayerAABB, yaw, world, target);
@@ -600,7 +600,7 @@ public final class BowArrowIntersectionTracer {
         DebugPrint.println("calc Collision of still player");
 
         final CollisionFeedback cfx = calculateCollisionX(arrow, expandedPlayerAABB);
-        final CollisionFeedback cfz = calculateCollisionX(arrow, expandedPlayerAABB);
+        final CollisionFeedback cfz = calculateCollisionZ(arrow, expandedPlayerAABB);
 
         System.out.println("total nanos vB1: " + (System.nanoTime()-totalnanos));
         final TraceResult traceResult = getTraceResultFromFeedback(cfx, cfy, cfz, arrow, playerAABB, 0, endTick);
@@ -609,30 +609,30 @@ public final class BowArrowIntersectionTracer {
     }
 
     /*
-    public static TraceResult calculateCollisionThread2(final ArrowEntity arrow, final Box playerAABB, final Vec3d manualPlayerVel,
-                                                 final double endTick, final float yaw, final Vec3d playerStartPos, final World world, final SimMovementState sms, final Vec3d target) {
+    public static TraceResult calculateCollisionThread2(final Arrow arrow, final AABB playerAABB, final Vec3 manualPlayerVel,
+                                                 final double endTick, final float yaw, final Vec3 playerStartPos, final Level world, final SimMovementState sms, final Vec3 target) {
         DebugPrint.println("calculateCollision executed");
-        //final Box playerAABB = player.getBoundingBox();
-        //final Box expandedPlayerAABB = playerAABB.expand(0.2f);
-        final Box expandedPlayerAABB = playerAABB.expand(0.25f); //FIXME: actually or perhaps, actually 0.55f... maybe idk
+        //final AABB playerAABB = player.getBoundingBox();
+        //final AABB expandedPlayerAABB = playerAABB.inflate(0.2f);
+        final AABB expandedPlayerAABB = playerAABB.inflate(0.25f); //FIXME: actually or perhaps, actually 0.55f... maybe idk
 
         //final CollisionFeedback cfy = null;
         final ThreadContainer<CollisionFeedback> cfyContainer = new ThreadContainer<>();
         final Runnable cfyRunnable = () -> {
             final long nanos = System.nanoTime();
-            final CollisionFeedback cfy = (!sms.equals(SimMovementState.SIM_STAND) && Double.compare(Math.abs(manualPlayerVel.getY()), 0.1d) > 0) ? CSAlgorithm.calculateCollisionsY(0, endTick, arrow.getVelocity(), arrow.getBoundingBox().getCenter(), manualPlayerVel, playerStartPos, expandedPlayerAABB, true) : calculateCollisionY(arrow, expandedPlayerAABB);
+            final CollisionFeedback cfy = (!sms.equals(SimMovementState.SIM_STAND) && Double.compare(Math.abs(manualPlayerVel.y), 0.1d) > 0) ? CSAlgorithm.calculateCollisionsY(0, endTick, arrow.getDeltaMovement(), arrow.getBoundingBox().getCenter(), manualPlayerVel, playerStartPos, expandedPlayerAABB, true) : calculateCollisionY(arrow, expandedPlayerAABB);
             System.out.println("y calc nanos: " + (System.nanoTime()-nanos));
             cfyContainer.setTraceResult(cfy);
         };
         final Thread cfyThread = new Thread(cfyRunnable);
         cfyThread.start();
 
-        if (!sms.equals(SimMovementState.SIM_STAND) && (Double.compare(Math.abs(manualPlayerVel.getX()), 0.003d) >= 0 || Double.compare(Math.abs(manualPlayerVel.getZ()), 0.003d) >= 0) || sms.equals(SimMovementState.SIM_MOVE)) {
-            //                                                                       endTick, arrowVel,              arrowPos,            optPlayerVel, playerStartPos,playerAABB, yaw, unpreciseEndPosDistanceMultiplicator,final World world
-            final Optional<VecXZ> optManualPlayerVel = Optional.of(new VecXZ(manualPlayerVel.getX(), manualPlayerVel.getZ()));
+        if (!sms.equals(SimMovementState.SIM_STAND) && (Double.compare(Math.abs(manualPlayerVel.x), 0.003d) >= 0 || Double.compare(Math.abs(manualPlayerVel.z), 0.003d) >= 0) || sms.equals(SimMovementState.SIM_MOVE)) {
+            //                                                                       endTick, arrowVel,              arrowPos,            optPlayerVel, playerStartPos,playerAABB, yaw, unpreciseEndPosDistanceMultiplicator,final Level world
+            final Optional<VecXZ> optManualPlayerVel = Optional.of(new VecXZ(manualPlayerVel.x, manualPlayerVel.z));
             //FIXME: ok so we choose to have manual player vel but not manual arrow vel
-            final VecXZ arrowVelXZ = new VecXZ(arrow.getVelocity().getX(), arrow.getVelocity().getZ());
-            final VecXZ arrowPosXZ = new VecXZ(arrow.getPos().getX(), arrow.getPos().getZ());
+            final VecXZ arrowVelXZ = new VecXZ(arrow.getDeltaMovement().x, arrow.getDeltaMovement().z);
+            final VecXZ arrowPosXZ = new VecXZ(arrow.position().x, arrow.position().z);
 
             final long threadnanos = System.nanoTime();
             final ThreadContainer<CollisionFeedbackXZ> cfxzContainer = new ThreadContainer<>();
@@ -671,7 +671,7 @@ public final class BowArrowIntersectionTracer {
 
         final ThreadContainer<CollisionFeedback> cfzContainer = new ThreadContainer<>();
         final Runnable cfzRunnable = () -> {
-            final CollisionFeedback cfz = calculateCollisionX(arrow, expandedPlayerAABB);
+            final CollisionFeedback cfz = calculateCollisionZ(arrow, expandedPlayerAABB);
             cfzContainer.setTraceResult(cfz);
         };
         final Thread cfzThread = new Thread(cfzRunnable);
@@ -690,7 +690,7 @@ public final class BowArrowIntersectionTracer {
         }
     }*/
 
-    /*public static Thread calculateCollisionThread(final ArrowEntity arrow, final Box playerAABB, final Vec3d manualPlayerVel, final Vec3d playerStartPos, final Vec3d target, final World world, final SimMovementState sms,
+    /*public static Thread calculateCollisionThread(final Arrow arrow, final AABB playerAABB, final Vec3 manualPlayerVel, final Vec3 playerStartPos, final Vec3 target, final Level world, final SimMovementState sms,
                                                 final ThreadContainer<TraceResult> threadContainer) {
         final Runnable runnable = () -> {
             final TraceResult traceResult = calculateCollision(arrow, playerAABB, manualPlayerVel, playerStartPos, target, world, sms);
@@ -703,7 +703,7 @@ public final class BowArrowIntersectionTracer {
         return thread;
     }
 
-    public static Thread calculateCollisionThread(final ArrowEntity arrow, final Box playerAABB, final Vec3d manualPlayerVel, final Vec3d playerStartPos, final Vec3d target, final World world, final SimMovementState sms,
+    public static Thread calculateCollisionThread(final Arrow arrow, final AABB playerAABB, final Vec3 manualPlayerVel, final Vec3 playerStartPos, final Vec3 target, final Level world, final SimMovementState sms,
                                                 final TickableTreeMap tickableTreeMap) {
         final Runnable runnable = () -> {
             final TraceResult traceResult = calculateCollision(arrow, playerAABB, manualPlayerVel, playerStartPos, target, world, sms);
@@ -717,16 +717,16 @@ public final class BowArrowIntersectionTracer {
     }*/
 
         /*
-        public static TraceResult calculateCollision(final ArrowEntity arrow, final LivingEntity player, final double startTick, final double endTick) {
+        public static TraceResult calculateCollision(final Arrow arrow, final LivingEntity player, final double startTick, final double endTick) {
         DebugPrint.println("calculateCollision executed");
-        final Box playerAABB = player.getBoundingBox();
-        //final Box expandedPlayerAABB = playerAABB.expand(0.2f);
-        final Box expandedPlayerAABB = playerAABB.expand(0.2f);
-        final Vec3d playerVel = player.getVelocity();
-        final Vec3d inMotionPlayerVel = VelocityHelper.getExpectedVelocityFromPlayer(player);
-        final CollisionFeedback cfx = Double.compare(Math.abs(playerVel.getX()), -10d) > 0 ? CSAlgorithm.calculateCollisionX(arrow, inMotionPlayerVel, player.getPos(), startTick, endTick, expandedPlayerAABB.expand(0.2f)) : calculateCollisionX(arrow, expandedPlayerAABB);
-        final CollisionFeedback cfy = Double.compare(Math.abs(playerVel.getY()), 10d) > 0 ? CSAlgorithm.calculateCollisionY(arrow, playerVel, player.getPos(), startTick, endTick, expandedPlayerAABB.expand(0.2f), false) : calculateCollisionY(arrow, expandedPlayerAABB);
-        final CollisionFeedback cfz = Double.compare(Math.abs(playerVel.getZ()), -10d) > 0 ? CSAlgorithm.calculateCollisionZ(arrow, inMotionPlayerVel, player.getPos(), startTick, endTick, expandedPlayerAABB.expand(0.2f)) : calculateCollisionZ(arrow, expandedPlayerAABB);
+        final AABB playerAABB = player.getBoundingBox();
+        //final AABB expandedPlayerAABB = playerAABB.inflate(0.2f);
+        final AABB expandedPlayerAABB = playerAABB.inflate(0.2f);
+        final Vec3 playerVel = player.getDeltaMovement();
+        final Vec3 inMotionPlayerVel = VelocityHelper.getExpectedVelocityFromPlayer(player);
+        final CollisionFeedback cfx = Double.compare(Math.abs(playerVel.getX()), -10d) > 0 ? CSAlgorithm.calculateCollisionX(arrow, inMotionPlayerVel, player.position(), startTick, endTick, expandedPlayerAABB.inflate(0.2f)) : calculateCollisionX(arrow, expandedPlayerAABB);
+        final CollisionFeedback cfy = Double.compare(Math.abs(playerVel.y), 10d) > 0 ? CSAlgorithm.calculateCollisionY(arrow, playerVel, player.position(), startTick, endTick, expandedPlayerAABB.inflate(0.2f), false) : calculateCollisionY(arrow, expandedPlayerAABB);
+        final CollisionFeedback cfz = Double.compare(Math.abs(playerVel.getZ()), -10d) > 0 ? CSAlgorithm.calculateCollisionZ(arrow, inMotionPlayerVel, player.position(), startTick, endTick, expandedPlayerAABB.inflate(0.2f)) : calculateCollisionZ(arrow, expandedPlayerAABB);
         return getTraceResultFromFeedback(cfx, cfy, cfz, arrow, playerAABB, startTick, endTick);
     }
      */

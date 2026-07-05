@@ -3,7 +3,7 @@
  */
 package welomehandmeloweh.superinstinct;
 
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * SuperInstinct is free software: you can redistribute it and/or modify
@@ -22,22 +22,22 @@ import net.minecraft.util.math.Vec3d;
  * Copyright (C) 2023 MelowehAndWelomeh
  */
 final class VecXZ {
-    Vec3d vec3d;
+    Vec3 vec3d;
 
     public VecXZ(final double x, final double y) {
-        this.vec3d = new Vec3d(x, 0, y);
+        this.vec3d = new Vec3(x, 0, y);
     }
 
-    public VecXZ(final Vec3d vec3d) {
+    public VecXZ(final Vec3 vec3d) {
         this(vec3d.x, vec3d.z);
     }
 
     public double getX() {
-        return vec3d.getX();
+        return vec3d.x;
     }
 
     public double getZ() {
-        return vec3d.getZ();
+        return vec3d.z;
     }
 
     public void add(final double x, final double z) {

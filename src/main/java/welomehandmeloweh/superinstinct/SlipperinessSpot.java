@@ -3,8 +3,8 @@
  */
 package welomehandmeloweh.superinstinct;
 
-import net.minecraft.block.Block;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.core.BlockPos;
 
 /**
  * SuperInstinct is free software: you can redistribute it and/or modify
@@ -31,12 +31,12 @@ class SlipperinessSpot {
         this.block = block;
     }
 
-    public Float getSlipperiness() {
-        return block.getSlipperiness();
+    public Float getFriction() {
+        return block.getFriction();
     }
 
     public boolean isAir() {
-        return Double.compare(getSlipperiness(), 1D) >= 0;
+        return Double.compare(getFriction(), 1D) >= 0;
     }
 
     public BlockPos getPos() {
@@ -46,11 +46,11 @@ class SlipperinessSpot {
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof SlipperinessSpot)) return false;
-        return getSlipperiness().equals(((SlipperinessSpot)obj).getSlipperiness()) && ((SlipperinessSpot)obj).isAir() == isAir();
+        return getFriction().equals(((SlipperinessSpot)obj).getFriction()) && ((SlipperinessSpot)obj).isAir() == isAir();
     }
 
     @Override
     public String toString() {
-        return "{ Slipperiness: " + getSlipperiness() + "; isAir: " + isAir() + "; pos" + getPos().toString() + " }";
+        return "{ Slipperiness: " + getFriction() + "; isAir: " + isAir() + "; pos" + getPos().toString() + " }";
     }
 }

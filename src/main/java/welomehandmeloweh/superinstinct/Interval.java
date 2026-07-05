@@ -3,7 +3,7 @@
  */
 package welomehandmeloweh.superinstinct;
 
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
 
 /**
  * SuperInstinct is free software: you can redistribute it and/or modify

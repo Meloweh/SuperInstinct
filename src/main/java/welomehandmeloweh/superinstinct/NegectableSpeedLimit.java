@@ -53,14 +53,14 @@ public class NegectableSpeedLimit {
         return Math.abs(m * q) >= 0.003 ? Optional.empty() : Optional.of(0.003 / (m * q));
     }
 
-    private static double playerFormularXZ(final double m, final float q, final double v_0, final Axis axis, final double t, final SpeedRecreation2_3.VelocityState velocityState) {
+    private static double playerFormularXZ(final double m, final float q, final double v_0, final Axis axis, final double t, final VelocityState velocityState) {
         return axis.equals(Axis.X) ?
-                !velocityState.equals(SpeedRecreation2_3.VelocityState.Middle) ?
+                !velocityState.equals(VelocityState.MIDDLE) ?
                         CSAlgorithm.tracePlayerPosXDelta(m, q, v_0, t)
                         :
                         -m * t
                 :
-                (!velocityState.equals(SpeedRecreation2_3.VelocityState.Middle)) ?
+                (!velocityState.equals(VelocityState.MIDDLE)) ?
                         CSAlgorithm.tracePlayerPosZDelta(m, q, v_0, t)
                         :
                         m * t;
@@ -81,11 +81,11 @@ public class NegectableSpeedLimit {
 
     /*private static double neglectableSpeedLimit(final double m, final float q, final double v_0prev, final Axis axis, final double endTick, final double walkedTicks, final boolean shouldConsiderStartVelWhenInMiddle) {
         final double v_1 = shouldConsiderStartVelWhenInMiddle ? (axis.equals(Axis.X) ? (-m * q - m * Math.pow(q, 2)) : (m * q + m * Math.pow(q, 2))) : v_0prev;
-        final SpeedRecreation2_3.VelocityState starterVelocityState = Double.compare(v_0prev, 0d) >= 0 ? SpeedRecreation2_3.VelocityState.Positive : SpeedRecreation2_3.VelocityState.Negative;
-        final SpeedRecreation2_3.VelocityState nonStarterVelocityState = (Double.compare(v_1, 0.003d) >= 0 ? SpeedRecreation2_3.VelocityState.Positive :
-                Double.compare(v_1, -0.003d) > 0 ? SpeedRecreation2_3.VelocityState.Middle :
-                        SpeedRecreation2_3.VelocityState.Negative);
-        final boolean nonStarterMiddle = nonStarterVelocityState.equals(SpeedRecreation2_3.VelocityState.Middle);
+        final VelocityState starterVelocityState = Double.compare(v_0prev, 0d) >= 0 ? VelocityState.POSITIVE : VelocityState.NEGATIVE;
+        final VelocityState nonStarterVelocityState = (Double.compare(v_1, 0.003d) >= 0 ? VelocityState.POSITIVE :
+                Double.compare(v_1, -0.003d) > 0 ? VelocityState.MIDDLE :
+                        VelocityState.NEGATIVE);
+        final boolean nonStarterMiddle = nonStarterVelocityState.equals(VelocityState.MIDDLE);
 
         final double v_0 = nonStarterMiddle ? 0 : v_0prev;
         DebugPrint.println("m: " + m + " q: " + q + " v_0: " + v_0);
@@ -108,11 +108,11 @@ public class NegectableSpeedLimit {
                                                final boolean shouldConsiderStartVelWhenInMiddle, final Optional<SplittedProgress> optSplittedProgress,
                                                final Optional<List<NSLSplitter>> optNslSplitters, final Optional<Double> optLocalStartPos) {
         final double v_1 = shouldConsiderStartVelWhenInMiddle ? (axis.equals(Axis.X) ? (-m * q - m * Math.pow(q, 2)) : (m * q + m * Math.pow(q, 2))) : v_0prev;
-        final SpeedRecreation2_3.VelocityState starterVelocityState = Double.compare(v_0prev, 0d) >= 0 ? SpeedRecreation2_3.VelocityState.Positive : SpeedRecreation2_3.VelocityState.Negative;
-        final SpeedRecreation2_3.VelocityState nonStarterVelocityState = (Double.compare(v_1, 0.003d) >= 0 ? SpeedRecreation2_3.VelocityState.Positive :
-                Double.compare(v_1, -0.003d) > 0 ? SpeedRecreation2_3.VelocityState.Middle :
-                        SpeedRecreation2_3.VelocityState.Negative);
-        final boolean nonStarterMiddle = nonStarterVelocityState.equals(SpeedRecreation2_3.VelocityState.Middle);
+        final VelocityState starterVelocityState = Double.compare(v_0prev, 0d) >= 0 ? VelocityState.POSITIVE : VelocityState.NEGATIVE;
+        final VelocityState nonStarterVelocityState = (Double.compare(v_1, 0.003d) >= 0 ? VelocityState.POSITIVE :
+                Double.compare(v_1, -0.003d) > 0 ? VelocityState.MIDDLE :
+                        VelocityState.NEGATIVE);
+        final boolean nonStarterMiddle = nonStarterVelocityState.equals(VelocityState.MIDDLE);
 
         final double v_0 = nonStarterMiddle ? 0 : v_0prev;
 
