@@ -110,8 +110,8 @@ For $D=0$, use the horizontal logarithm with $w=v_0$ and retention $q$. For $K=0
 
 ## Implementation notes
 
-[`LambertW`](../../src/main/java/welomehandmeloweh/superinstinct/LambertW.java) provides the two real branches. In [`BowArrowIntersectionTracer`](../../src/main/java/welomehandmeloweh/superinstinct/BowArrowIntersectionTracer.java), `approxTicks` can return a single time for a positive argument, while `calculateCollisionY` reads two entries per face. The mathematical case count above explains why assuming two entries is unsafe. This observation alone does not identify the cause of the historical Y-axis crash.
+[`LambertW`](../../src/main/java/welomehandmeloweh/superinstinct/LambertW.java) provides the two real branches for `BowArrowIntersectionTracer.getIntersectionY`. The defense code uses this helper for individual planes. For a whole box, [`CSAlgorithmY.stationary`](../../src/main/java/welomehandmeloweh/superinstinct/CSAlgorithmY.java) uses the [same interval search](moving.md#the-vertical-solver) as a moving target, with the player displacement set to zero. A fast descending arrow can have just one crossing per face.
 
-The stationary-player path also assigns the X calculation to the Z result. The horizontal proof applies separately to each coordinate with that coordinate's own position, velocity, and bounds.
+For a stationary player, [`calculateStationaryXZ`](../../src/main/java/welomehandmeloweh/superinstinct/BowArrowIntersectionTracer.java) applies the horizontal proof separately using each coordinate's position, velocity and bounds. If the arrow has zero velocity on one axis, it stays inside or outside that slab for the whole window.
 
 [Next — Moving faces and bisection](moving.md)

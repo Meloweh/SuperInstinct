@@ -37,10 +37,9 @@ We aimed to reproduce the server's trajectory exactly. Our calculations use doub
 
 On a PC that was about ten years old at the time, predictions typically took **3–10 ms**, with a measured range of 0.5–15 ms. Running the calculations in the background lets the game continue while the bot evaluates a shot.
 
-Two known issues affect the tracer on this branch.
+The [vertical solver](src/main/java/welomehandmeloweh/superinstinct/CSAlgorithmY.java) finds the intervals when the arrow is between the player's lower and upper faces. It keeps fractional times until the tracer combines the axes, including contacts during the first tick. It assumes uninterrupted free flight while the player is moving vertically. Landing before the predicted hit can change the outcome.
 
-- An unresolved edge case in **Y-axis tracing** can cause a crash.
-- When the player **stands still**, the [tracer](src/main/java/welomehandmeloweh/superinstinct/BowArrowIntersectionTracer.java#L600-L605) calls `calculateCollisionX` for both X and Z. This can produce incorrect predictions.
+The [regression tests](src/test/java/welomehandmeloweh/superinstinct/CollisionTracerTest.java) cover the original Y-axis crash and a false hit on a stationary player where the tracer used the X result twice. They also compare predicted intervals with a tick-by-tick simulation.
 
 ## Build and run
 
@@ -54,7 +53,7 @@ parent/
         └── baritone-fabric-unoptimized-1.19.2_Mel_1.jar
 ```
 
-From the `SuperInstinct` directory, run `./gradlew build` to produce the mod in `build/libs/` or `./gradlew runClient` to launch a development client. On Windows, use `.\gradlew.bat` in place of `./gradlew`.
+From the `SuperInstinct` directory, run `./gradlew test` to check the tracer, `./gradlew build` to produce the mod in `build/libs/` or `./gradlew runClient` to launch a development client. On Windows, use `.\gradlew.bat` in place of `./gradlew`.
 
 ### Try it in a single-player test world
 

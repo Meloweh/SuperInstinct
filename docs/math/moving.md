@@ -155,10 +155,17 @@ These disjoint brackets prove the bound is attainable for both the smooth curve 
 
 The notes also ask which object ends up lower. With these drag and gravity constants, changing the initial heights and velocities changes $C,U,V$ but leaves $L=-1.08$. Since both exponentials tend to zero, $F(t)/t$ tends to $-1.08$. Given uninterrupted free fall, the arrow eventually stays below the face for any finite initial conditions.
 
-## Where the prototype differs
+## The vertical solver
+
+[`CSAlgorithmY`](../../src/main/java/welomehandmeloweh/superinstinct/CSAlgorithmY.java) splits the relative height at its turning points using the [smooth derivatives](#why-two-derivatives-suffice). It clips each monotone piece to the two Y faces using the [interval rule](intervals.md#turn-roots-into-intervals-on-one-axis). Two pieces that meet inside the box form one visit. A face touched only at an extremum contributes a single instant. Both faces retain their offsets from the supplied player position, which can be at the feet.
+
+For example, consider the [regression test](../../src/test/java/welomehandmeloweh/superinstinct/CollisionTracerTest.java) with a box centered at height 64, half-height about 1.35, initial player velocity 0.42 and an arrow at height 63 moving at −0.2. The arrow starts inside, crosses the lower face during the first tick and visits the box twice more. The old search recorded the first exit as tick 0 and removed it before looking up the third lower-face crossing. The interval search keeps all three visits and their fractional endpoints.
+
+The solver uses elapsed time from the supplied start tick. It converts the resulting spans back to the caller's clock and leaves tick conversion to [`IntersectionHelper`](../../src/main/java/welomehandmeloweh/superinstinct/IntersectionHelper.java). This keeps the search independent of the number of whole ticks in the prediction window.
+
+## Horizontal implementation notes
 
 - [`CSAlgorithm`](../../src/main/java/welomehandmeloweh/superinstinct/CSAlgorithm.java) searches for a turning point of the derivative in `getWendepunktForNormalCase` and then brackets extrema. Its expression `playerVel / q-1` evaluates as $(v/q)-1$. Compare that grouping with the coefficient in the position formula when checking the implementation.
-- [`CSAlgorithmY`](../../src/main/java/welomehandmeloweh/superinstinct/CSAlgorithmY.java) uses velocity sequences with a one-tick offset. The continuous proof does not establish that every branch in the Y solver finds every crossing.
 - [`Bisection`](../../src/main/java/welomehandmeloweh/superinstinct/Bisection.java) stops at tick resolution. The fractional roots in the example are reference values for the smooth curve.
 
 [Next — From crossings to hit intervals](intervals.md)

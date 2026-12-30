@@ -9,7 +9,7 @@ import net.minecraft.util.math.Direction;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.function.DoubleUnaryOperator;
 
 /**
  * SuperInstinct is free software: you can redistribute it and/or modify
@@ -28,498 +28,151 @@ import java.util.Optional;
  * Copyright (C) 2023 MelowehAndWelomeh
  */
 public class CSAlgorithmY {
-    private static double playerVelY(final double v, final double origT) {
-        final double t = origT - 1;
-        final double gt = Math.pow(PCons.GRAVITY_PLAYER, t);
-        return gt * v - PCons.PLAYER_D * PCons.GRAVITY_PLAYER * (gt - 1) / (PCons.GRAVITY_PLAYER - 1);
+    private static final double J = BowArrowIntersectionTracer.AIR_RESISTANZ;
+    private static final double R = PCons.GRAVITY_PLAYER;
+    private static final double LOG_J = Math.log(J);
+    private static final double LOG_R = Math.log(R);
+    private static final double ARROW_TERMINAL = -BowArrowIntersectionTracer.ARROW_GRAVITY / (1 - J);
+    private static final double PLAYER_TERMINAL = -R * PCons.AIR_RESISTANCE_PLAYER / (1 - R);
+    private static final double FACE_EPSILON = 1e-10; // blocks, for roundoff at a turning point
+    private static final double TICK_EPSILON = 1e-10;
+
+    public static double tracePlayerPosY(double currentVelY, double currentPosY, double deltaTick) {
+        return currentPosY + PLAYER_TERMINAL * deltaTick
+                - (currentVelY - PLAYER_TERMINAL) * Math.expm1(LOG_R * deltaTick) / (1 - R);
     }
 
-    private static double playerVelYAbl(final double v, final double origT) {
-        final double t = origT - 1;
-        return Math.pow(PCons.GRAVITY_PLAYER, t) * (Math.log(PCons.GRAVITY_PLAYER) * (v - PCons.PLAYER_D * PCons.GRAVITY_PLAYER / (PCons.GRAVITY_PLAYER - 1)));
-    }
-
-    private static double arrowVelY(final double v, final double origT) {
-        final double t = origT - 1;
-        return Math.pow(PCons.J, t) * (v - (PCons.J * PCons.D) / (PCons.J - 1)) + PCons.D + PCons.D / (PCons.J - 1);
-    }
-
-    private static double arrowVelYAbl(final double v, final double origT) {
-        final double t = origT - 1;
-        return Math.pow(PCons.J, t) * Math.log(PCons.J) * (v - PCons.J * PCons.D / (PCons.J - 1));
-    }
-
-    private static double nullstelleAblVels(final double v_s, final double  v_p) {
-        return -(Math.log((Math.log(PCons.GRAVITY_PLAYER) * (v_s - PCons.AIR_RESISTANCE_PLAYER * PCons.GRAVITY_PLAYER / (PCons.GRAVITY_PLAYER - 1))) / (Math.log(PCons.J) * (v_p - PCons.J * PCons.GRAVITY_ARROW / (PCons.J - 1)))) / (Math.log(PCons.GRAVITY_PLAYER) - Math.log(PCons.J))) + 1;
-        //return -Math.log((Math.log(PCons.GRAVITY_PLAYER) * (v_s - (PCons.PLAYER_D * PCons.GRAVITY_PLAYER) / (PCons.GRAVITY_PLAYER - 1))) / (Math.log(PCons.J * (v_p - PCons.J * PCons.D / (PCons.J - 1))))) / (Math.log(PCons.GRAVITY_PLAYER) - Math.log(PCons.J)) + 1;
-    }
-
-    static Interval<Double>[] velAblIntervals(final double startTick, final double v_s, final double v_p, final double endTick) {
-        final double nullstelle = nullstelleAblVels(v_s, v_p);
-        System.out.println("nullstelle velAblIntervals: " + nullstelle);
-        //TODO: Directions
-        if (Double.compare(nullstelle, startTick) < 0 || Double.compare(nullstelle, endTick) > 0) {
-            System.out.println("nullstelle ausserhalb von [startTick, endTick]");
-            return new Interval[] {new Interval<>(startTick, endTick, null)};
-        }
-        System.out.println("nullstelle innerhalb von [startTick, endTick]");
-        //TODO: Directions ergänzen
-        final Interval<Double> first = new Interval<>(startTick, Math.ceil(nullstelle), null);
-        //TODO: Directions
-        final Interval<Double> second = new Interval<>(Math.floor(nullstelle), endTick , null);
-
-        return new Interval[] {first, second};
-    }
-
-    /*
-    NL2G — heute um 19:17 Uhr
-    D = 0.08
-    PLAYER_G = 0.9800000190734863
-     return currentPosY + (Math.pow(PCons.GRAVITY_PLAYER, deltaTick) - 1) / (PCons.GRAVITY_PLAYER - 1) * (currentVelY - D * PLAYER_G / (PLAYER_G - 1)) + D * PLAYER_G / (PLAYER_G - 1) * deltaTick
+    /**
+     * Positions and box bounds are observed at startTick. Return absolute, closed time intervals.
+     * Both values of the legacy optimized flag now use the same search.
      */
-    public static double tracePlayerPosY(final double currentVelY, final double currentPosY, final double deltaTick) {
-      //return currentPosY + (Math.pow(PCons.GRAVITY_PLAYER, deltaTick) - 1) / (PCons.GRAVITY_PLAYER - 1) * (currentVelY -             D               *           PLAYER_G   /             (PLAYER_G - 1)) +                 D           *             PLAYER_G /             (PLAYER_G - 1) * deltaTick
-        return currentPosY + (Math.pow(PCons.GRAVITY_PLAYER, deltaTick) - 1) / (PCons.GRAVITY_PLAYER - 1) * (currentVelY - PCons.AIR_RESISTANCE_PLAYER * PCons.GRAVITY_PLAYER / (PCons.GRAVITY_PLAYER - 1)) + PCons.AIR_RESISTANCE_PLAYER * PCons.GRAVITY_PLAYER / (PCons.GRAVITY_PLAYER - 1) * deltaTick;
+    public static CollisionFeedback calculateCollisionY(double startTick, double endTick, double arrowVel,
+                                                        double arrowPos, double playerVel, double playerStartPos,
+                                                        Box playerAABB, boolean optimized) {
+        // The entity position can be at the feet. Preserve the actual offsets of both faces.
+        Motion motion = new Motion(arrowPos - playerStartPos, ARROW_TERMINAL - PLAYER_TERMINAL,
+                (arrowVel - ARROW_TERMINAL) / (1 - J), (playerVel - PLAYER_TERMINAL) / (1 - R));
+        return motion.intervals(startTick, endTick, playerAABB.minY - playerStartPos, playerAABB.maxY - playerStartPos);
     }
 
-    private static double yDiffPlayerVelVsArrowVel(final double v_p, final double v_s, final double t) {
-        return playerVelY(v_s, t) - arrowVelY(v_p, t);
+    static CollisionFeedback stationary(double arrowVel, double arrowPos, Box box, double endTick) {
+        Motion motion = new Motion(arrowPos, ARROW_TERMINAL, (arrowVel - ARROW_TERMINAL) / (1 - J), 0);
+        return motion.intervals(0, endTick, box.minY, box.maxY);
     }
 
-    //for helper class
-    static final Bisection getVelBisection(final double v_p, final double v_s) {
-        return new Bisection() {
-            @Override
-            public double f(double t) {
-                return yDiffPlayerVelVsArrowVel(v_p, v_s, t);
+    // Relative height from the two geometric sums. See docs/math/moving.md.
+    private record Motion(double initial, double slope, double arrow, double player) {
+        double height(double t) {
+            return initial + slope * t - arrow * Math.expm1(LOG_J * t) + player * Math.expm1(LOG_R * t);
+        }
+
+        double derivative(double t) {
+            return slope - arrow * LOG_J * Math.exp(LOG_J * t) + player * LOG_R * Math.exp(LOG_R * t);
+        }
+
+        CollisionFeedback intervals(double start, double end, double lower, double upper) {
+            // Each (1 - retention^t) lies in [0,1]. Once even this upper bound is below
+            // the box, the arrow cannot return. This also handles the unbounded stationary API.
+            double lastPossible = (initial - lower + Math.max(arrow, 0) + Math.max(-player, 0)) / -slope;
+            double duration = Math.min(end - start, lastPossible);
+            if (!Double.isFinite(start) || !Double.isFinite(duration) || duration < 0) {
+                return new CollisionFeedback();
             }
-        };
+
+            // The second derivative has at most one zero. On either side the first
+            // derivative is monotone, so at most one turning point lies in each part.
+            List<Double> cuts = new ArrayList<>(4);
+            cuts.add(0.0);
+            double split = 0;
+            if (arrow != 0 && Math.signum(arrow) == Math.signum(player)) {
+                double ratio = (player * LOG_R * LOG_R) / (arrow * LOG_J * LOG_J);
+                double inflection = Math.log(ratio) / (LOG_J - LOG_R);
+                if (inflection > 0 && inflection < duration) {
+                    addTurningPoint(cuts, 0, inflection);
+                    split = inflection;
+                }
+            }
+            addTurningPoint(cuts, split, duration);
+            cuts.add(duration);
+
+            List<Interval<Double>> hits = new ArrayList<>(3);
+            for (int i = 1; i < cuts.size(); i++) {
+                clip(hits, start, end, cuts.get(i - 1), cuts.get(i), lower, upper);
+            }
+            return CollisionFeedback.ofList(hits);
+        }
+
+        private void addTurningPoint(List<Double> cuts, double a, double b) {
+            double left = derivative(a);
+            double right = derivative(b);
+            if ((left < 0 && right > 0) || (left > 0 && right < 0)) {
+                cuts.add(bisect(this::derivative, 0, a, b, left < right));
+            }
+        }
+
+        // A monotone piece can visit the closed slab only once, including a single-point touch.
+        private void clip(List<Interval<Double>> hits, double start, double end,
+                          double a, double b, double lower, double upper) {
+            double from = snapToFace(height(a), lower, upper);
+            double to = snapToFace(height(b), lower, upper);
+            if (Math.max(from, to) < lower || Math.min(from, to) > upper) return;
+
+            double enter = a;
+            double exit = b;
+            Direction face = null;
+            if (from < lower) {
+                enter = to == lower ? b : bisect(this::height, lower, a, b, true);
+                face = Direction.DOWN;
+            } else if (from > upper) {
+                enter = to == upper ? b : bisect(this::height, upper, a, b, false);
+                face = Direction.UP;
+            }
+            if (to < lower) {
+                exit = from == lower ? a : bisect(this::height, lower, a, b, false);
+            } else if (to > upper) {
+                exit = from == upper ? a : bisect(this::height, upper, a, b, true);
+            }
+
+            // Adjacent pieces can share an extremum inside the box. Keep the original entry face.
+            double entryTime = absoluteTick(start, end, enter);
+            double exitTime = absoluteTick(start, end, exit);
+            if (!hits.isEmpty() && hits.get(hits.size() - 1).getMax() >= entryTime) {
+                Interval<Double> previous = hits.remove(hits.size() - 1);
+                entryTime = previous.getMin();
+                face = previous.getEnteringPlaneName();
+            }
+            hits.add(new Interval<>(entryTime, exitTime, face));
+        }
     }
 
-    static Optional<Double> getZeroOrOneIntersectionMovingPlanesForVels(final double startTick, final double endTick, final double v_p, final double v_s) {
-        final Bisection bisection = new Bisection() {
-            @Override
-            public double f(double t) {
-                return yDiffPlayerVelVsArrowVel(v_p, v_s, t);
-            }
-        };
-        return bisection.optIteration(startTick, endTick);
+    // An exact tick can evaluate to e.g. 0.9999999999999991. Truncating that would
+    // move contact a whole tick earlier. Preserve fractional window endpoints.
+    private static double absoluteTick(double start, double end, double elapsed) {
+        if (elapsed == 0) return start;
+        if (elapsed == end - start) return end;
+        double tick = start + elapsed;
+        double nearest = Math.rint(tick);
+        if (Math.abs(tick - nearest) <= TICK_EPSILON) tick = nearest;
+        return Math.max(start, Math.min(end, tick));
     }
 
-    private static Optional<Double[]> getVelIntersections(final double startTick, final double v_s, final double  v_p, final double endTick) {
-        final Interval<Double>[] intervals = velAblIntervals(startTick, v_s, v_p, endTick);
-        System.out.println("len velAblIntervals: " + intervals.length);
-        //Punkt 3:
-        final Optional<Double> intersectionMovingPlane1 = getZeroOrOneIntersectionMovingPlanesForVels(intervals[0].getMin(), intervals[0].getMax(), v_p, v_s);
-        final Optional<Double> intersectionMovingPlane2 = intervals.length > 1 ? getZeroOrOneIntersectionMovingPlanesForVels(intervals[1].getMin(), intervals[1].getMax(), v_p, v_s) : Optional.empty();
-
-        /*final ThreadContainer<Optional<Double>> containerA = new ThreadContainer<>();
-        final Thread threadA = new Thread(() -> {
-            final Optional<Double> intersectionMovingPlane1 = getZeroOrOneIntersectionMovingPlanesForVels(intervals[0].getMin(), intervals[0].getMax(), v_p, v_s);
-            containerA.setTraceResult(intersectionMovingPlane1);
-        }); threadA.start();
-
-        final ThreadContainer<Optional<Double>> containerB = new ThreadContainer<>();
-        final Thread threadB = new Thread(() -> {
-            final Optional<Double> intersectionMovingPlane2 = intervals.length > 1 ? getZeroOrOneIntersectionMovingPlanesForVels(intervals[1].getMin(), intervals[1].getMax(), v_p, v_s) : Optional.empty();
-            containerB.setTraceResult(intersectionMovingPlane2);
-        });
-        threadB.start();
-
-        try {
-            threadA.join();
-            threadB.join();
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
-        }
-
-        final Optional<Double> intersectionMovingPlane1 = containerA.getTraceResult().get();
-        final Optional<Double> intersectionMovingPlane2 = containerB.getTraceResult().get();*/
-
-        System.out.println("intersectionMovingPlane1 present: " + intersectionMovingPlane1.isPresent());
-        System.out.println("intersectionMovingPlane2 present: " + intersectionMovingPlane2.isPresent());
-        if (intersectionMovingPlane1.isPresent()) {
-            if (intersectionMovingPlane2.isPresent())
-                return Optional.of(new Double[]{intersectionMovingPlane1.get(), intersectionMovingPlane2.get()});
-            return Optional.of(new Double[]{intersectionMovingPlane1.get()});
-        }
-        if (intersectionMovingPlane2.isPresent()) return Optional.of(new Double[]{intersectionMovingPlane2.get()});
-        return Optional.empty();
+    private static double snapToFace(double value, double lower, double upper) {
+        if (Math.abs(value - lower) <= FACE_EPSILON) return lower;
+        if (Math.abs(value - upper) <= FACE_EPSILON) return upper;
+        return value;
     }
 
-    private static Interval<Double>[] punkt4Und5(final double startTick, final double v_s, final double  v_p, final double endTick) {
-        final Optional<Double[]> velIntersections = getVelIntersections(startTick, v_s, v_p, endTick);
-        //Punkt 4 & 5:
-        //TODO: Directions
-        if (velIntersections.isEmpty()) {
-            System.out.println("punkt4Und5 => [startTick, endTick]");
-            return new Interval[] {new Interval<>(startTick, endTick, null)};
+    // Only called on a bracketed, monotone piece. Retain the fraction of a tick until
+    // IntersectionHelper converts all axes to tick periods.
+    private static double bisect(DoubleUnaryOperator function, double target, double lo, double hi, boolean increasing) {
+        for (int i = 0; i < 64; i++) {
+            double mid = lo + (hi - lo) / 2;
+            if (mid == lo || mid == hi) break;
+            double value = function.applyAsDouble(mid);
+            if (value == target) return mid;
+            if ((value < target) == increasing) lo = mid;
+            else hi = mid;
         }
-        final Optional<Double> opt_v0 = (startTick < velIntersections.get()[0] && velIntersections.get()[0] < endTick) ? Optional.of(velIntersections.get()[0]) : Optional.empty();
-        final Optional<Double> opt_v1 = (velIntersections.get().length > 1 && opt_v0.get().intValue() != velIntersections.get()[1].intValue() // TODO: java.util.NoSuchElementException: No value present
-                && startTick < velIntersections.get()[1] && velIntersections.get()[1] < endTick)
-                ? Optional.of(velIntersections.get()[1]) : Optional.empty();
-
-        if (opt_v0.isPresent() && opt_v1.isPresent()) {
-            //TODO: Directions
-            System.out.println("punkt4Und5 => [startTick, opt_v0],[opt_v0.get(), opt_v1]");
-            return new Interval[]{new Interval<>(startTick, opt_v0.get(), null), new Interval<>(opt_v0.get(), opt_v1.get(), null), new Interval<>(opt_v1.get(), endTick, null)};
-        }
-        if (opt_v0.isPresent()) {
-            System.out.println("punkt4Und5 => [startTick, opt_v0],[opt_v0.get(), endTick]");
-            return new Interval[] {new Interval<>(startTick, opt_v0.get(), null), new Interval<>(opt_v0.get(), endTick, null)};
-        }
-        if (opt_v1.isPresent()) {
-            System.out.println("punkt4Und5 => [startTick, opt_v1],[opt_v1.get(), endTick]");
-            return new Interval[] {new Interval<>(startTick, opt_v1.get(), null), new Interval<>(opt_v1.get(), endTick, null)};
-        }
-
-        System.out.println("punkt4Und5 => [startTick, endTick]");
-        return new Interval[] {new Interval<>(startTick, endTick, null)};
-    }
-
-    private static double yDiffPlayerVsArrowPositions(final double v_s, final double pos_s, final double v_p, final double pos_p, final double t) {
-        return tracePlayerPosY(v_s, pos_s, t) - BowArrowIntersectionTracer.tracePosY(v_p, pos_p, t);
-    }
-
-    private static Optional<Double> getZeroOrOneIntersectionMovingPlanesForPositions(final double startTick, final double endTick, final double v_s, final double pos_s, final double v_p, final double pos_p) {
-        final Bisection bisection = new Bisection() {
-            @Override
-            public double f(double t) {
-                return yDiffPlayerVsArrowPositions(v_s, pos_s, v_p, pos_p, t);
-            }
-        };
-        return bisection.optIteration(startTick, endTick);
-    }
-
-    private static Optional<List<Double>> punkt6Und7Und8(final double startTick, final double endTick, final double v_s, final double pos_s, final double v_p, final double pos_p, final boolean optimized) {
-        if (optimized) return OptimizedIntersectionY.optimizedPunkt6Und7Und8(startTick, endTick, v_s, pos_s, v_p, pos_p);
-
-        final Interval<Double>[] schnittpunktIntervals = punkt4Und5(startTick, v_s, v_p, endTick);
-        System.out.println("punkt6Und7Und8 len schnittpunktIntervals: " + schnittpunktIntervals.length);
-        //Punkt 6:
-        final List<Double> schnittpunkte = new ArrayList<>();
-        for (final Interval<Double> interval : schnittpunktIntervals) {
-            System.out.println("interval : schnittpunktIntervals = " + interval.getMin() + " " + interval.getMax() + " " + interval.getEnteringPlaneName());
-            final Optional<Double> optResult = getZeroOrOneIntersectionMovingPlanesForPositions(interval.getMin(), interval.getMax(), v_s, pos_s, v_p, pos_p);
-            if (optResult.isPresent()) {
-                System.out.println("getZeroOrOneIntersectionMovingPlanesForPositions present: " + optResult.get());
-                schnittpunkte.add(optResult.get());
-            }
-        }
-        if (schnittpunkte.isEmpty()) {
-            System.out.println("schnittpunkte isEmpty");
-            return Optional.empty();
-        }
-
-        schnittpunkte.removeIf(e -> e <= startTick || e >= endTick);
-        //if (schnittpunkte.size() == 1) return Optional.of(schnittpunkte);
-
-        for (int i = 0; i < schnittpunkte.size() - 2;) {
-            if (schnittpunkte.get(i).intValue() == schnittpunkte.get(i+1).intValue()) {
-                schnittpunkte.remove(i);
-            } else {
-                i++;
-            }
-
-        }
-
-        return Optional.of(schnittpunkte);
-    }
-
-    public static CollisionFeedback calculateCollisionY(final double startTick, final double endTick, final double arrowVel,
-                                                                 final double arrowPos, final double playerVel, final double playerStartPos,
-                                                                 final Box playerAABB, final boolean optimized){
-        final double lowerPlane = playerStartPos - playerAABB.getYLength()/2;
-        final double higherPlane = playerStartPos + playerAABB.getYLength()/2;
-        final double deltaTicks = endTick - startTick;
-        final double arrowPosEnd = BowArrowIntersectionTracer.tracePosY(arrowVel, arrowPos, deltaTicks);
-        final double lowerPlaneEnd = CSAlgorithmY.tracePlayerPosY(playerVel, lowerPlane, deltaTicks);
-        final double higherPlaneEnd = CSAlgorithmY.tracePlayerPosY(playerVel, higherPlane, deltaTicks);
-        final CollisionFeedback collisionFeedback = new CollisionFeedback();
-
-        // ------ Pfeil startet oberhalb der oberen plane ------
-        if (arrowPos > higherPlane) {
-            System.out.println("------ Pfeil startet oberhalb der oberen plane ------");
-            // --- Pfeil endet oben ---
-            if (arrowPosEnd > higherPlaneEnd) {
-                System.out.println("--- Pfeil endet oben ---");
-                //TODO: check if usage of punkt6Und7Und8 is optimally placed
-                final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos, optimized);
-                // - Kein Schnittpunkt obere plane -
-                if (intersectionsHigherPlane.isEmpty()) {System.out.println("- Kein Schnittpunkt obere plane -");
-                    // => return empty
-                    //return new Interval[] {};
-                    return collisionFeedback;
-                }
-                final Optional<List<Double>> intersectionsLowerPlane = punkt6Und7Und8(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos, optimized);
-                // - Kein SP untere plane -
-                if (intersectionsLowerPlane.isEmpty()) {System.out.println("- Kein SP untere plane -");
-                    //TODO: Fix return Intervals
-                    //=> return [a,b]
-                    //return new Interval[] {new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.UP)};
-                    collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.UP));
-                } else {System.out.println("- SONST (2 SP untere plane) -");
-                    // - SONST (2 SP untere plane) -
-                    // => return [a,b],[c,d]
-                    //return new Interval[] {new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP),
-                    //        new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.DOWN)};
-                    collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP)); //TODO: ERROR POSSIBLE: "Index 0 out of bounds for length 0"
-                    collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.DOWN));
-                }
-                return collisionFeedback;
-
-            }
-            // --- Pfeil endet mittig ---
-            if (higherPlaneEnd > arrowPosEnd && arrowPosEnd > lowerPlaneEnd) {System.out.println("--- Pfeil endet mittig ---");
-                final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos, optimized);
-                final Optional<List<Double>> intersectionsLowerPlane = punkt6Und7Und8(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos, optimized);
-                // - Kein SP untere plane -
-                if (intersectionsLowerPlane.isEmpty()) {System.out.println("- Kein SP untere plane -");
-                    // * 1 SP oben *
-                    if (intersectionsHigherPlane.get().size() == 1) {System.out.println("* 1 SP oben *");
-                        // => [a, endTick]
-                        //return new Interval[] {new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(endTick), Direction.UP)};
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(endTick), Direction.UP));
-                        return collisionFeedback;
-                    } else { // SONST (3 SP oben)
-                        System.out.println("* SONST (3 SP oben) *");
-                        // => [ao,bo], [co,E]
-                        //return new Interval[] {new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.UP),
-                        //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(3)), Math.ceil(endTick), Direction.UP)};
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.UP));
-                        collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(3)), Math.ceil(endTick), Direction.UP)); //TODO: Index 3 out of bounds for length 3
-                        return collisionFeedback;
-                    }
-                } else { // SONST (SP unten)
-                    System.out.println("- SONST (SP unten) -");
-                    // * 1 SP oben *
-                    if (intersectionsHigherPlane.get().size() == 1) {System.out.println("* 1 SP oben *");
-                        // => [ao,au], [bu,E]
-                        //return new Interval[] {new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP),
-                        //        new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(endTick), Direction.DOWN)};
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP));
-                        collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(endTick), Direction.DOWN));
-                        return collisionFeedback;
-                    } else { // * SONST (3 SP oben) *
-                        System.out.println("* SONST (3 SP oben) *");
-                        // => [ao, au],[bu, bo],[co, E]
-                        //return new Interval[] {new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP),
-                        //        new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.DOWN),
-                        //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(2)), Math.ceil(endTick), Direction.UP)};
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP));
-                        collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.DOWN));
-                        collisionFeedback.setThird(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(2)), Math.ceil(endTick), Direction.UP));
-                        return collisionFeedback;
-                    }
-                }
-            }
-            // --- Pfeil endet unten ---
-            if (lowerPlaneEnd > arrowPosEnd) { System.out.println("--- Pfeil endet unten ---");
-                final Optional<List<Double>> intersectionsLowerPlane = punkt6Und7Und8(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos, optimized);
-                // - 1 SP untere plane -
-                if (intersectionsLowerPlane.get().size() == 1) {System.out.println("- 1 SP untere plane -");// TODO: No value present on get
-                    final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos, optimized);
-                    // * 1 SP oben *
-                    if (intersectionsHigherPlane.get().size() == 1) {System.out.println("* 1 SP oben *");
-                        // => [o1, u1]
-                        //return new Interval[] {new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP)};
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP));
-                    } else { // * SONST (3 SP oben) *
-                        System.out.println("* SONST (3 SP oben) *");
-                        // => [o1, o2],[o3, u1]
-                        //return new Interval[] {new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.UP),
-                        //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(2)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP)};
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.UP));
-                        collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(2)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP)); // TODO: Index 2 out of bounds for length 2
-                    }
-                } else { // - SONST (3 SP untere plane) -
-                    System.out.println("- SONST (3 SP untere plane) -");
-                    final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos, optimized);
-                    // => [o0, u0],[u1,o1],[o2,u2]
-                    //return new Interval[] {new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP),
-                    //        new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.DOWN),
-                    //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(2)), Math.ceil(intersectionsLowerPlane.get().get(2)), Direction.UP)};
-                    collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP));
-                    collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(1)), Direction.DOWN));
-                    collisionFeedback.setThird(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(2)), Math.ceil(intersectionsLowerPlane.get().get(2)), Direction.UP)); // FIXME: here too
-                }
-                return collisionFeedback;
-            }
-        }
-        // ------ Pfeil startet in der Mitte ------
-        if (higherPlane > arrowPos && arrowPos > lowerPlane) {System.out.println("------ Pfeil startet in der Mitte ------");
-            // --- Pfeil endet oben ---
-            if (arrowPosEnd > higherPlaneEnd) {System.out.println("--- Pfeil endet oben ---");
-                //final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos);
-                final Optional<Double> optIntersectionHigherPlane = getZeroOrOneIntersectionMovingPlanesForPositions(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos);
-                final Optional<List<Double>> intersectionsLowerPlane = punkt6Und7Und8(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos, optimized);
-                // - Kein SP untere plane -
-                /*if (intersectionsLowerPlane.isEmpty()) {
-                    // => [S, o0]
-                    return new Interval[]{new Interval<>(startTick, intersectionsHigherPlane.get().get(0), null)}; // from inside
-                } else { // - SONST (2 SP untere plane) -
-                    // => [S, o0],[u0, o1]
-                    return new Interval[] {new Interval<>(startTick, intersectionsLowerPlane.get().get(0), null),// from inside
-                            new Interval<>(intersectionsLowerPlane.get().get(1), intersectionsHigherPlane.get().get(0), Direction.DOWN)};
-                }*/
-                if (intersectionsLowerPlane.isEmpty()) {System.out.println("- Kein SP untere plane -");
-                    // => [S, o0]
-                    //return new Interval[]{new Interval<>(Math.floor(startTick), Math.ceil(optIntersectionHigherPlane.get()), null)}; // from inside
-                    collisionFeedback.setFirst(new Interval<>(Math.floor(startTick), Math.ceil(optIntersectionHigherPlane.get()), null));
-                    return collisionFeedback;
-                } else { // - SONST (2 SP untere plane) -
-                    System.out.println("- SONST (2 SP untere plane) -");
-                    // => [S, o0],[u0, o1]
-                    //return new Interval[] {new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null),// from inside
-                    //        new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(optIntersectionHigherPlane.get()), Direction.DOWN)};
-
-                    collisionFeedback.setFirst(new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null)); // TODO: Index 0 out of bounds for length 0
-                    collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(optIntersectionHigherPlane.get()), Direction.DOWN));
-                    return collisionFeedback;
-                }
-            }
-            // --- Pfeil endet mittig ---
-            if (higherPlaneEnd > arrowPosEnd && arrowPosEnd > lowerPlaneEnd) {System.out.println("--- Pfeil endet mittig ---");
-                final Optional<List<Double>> intersectionsLowerPlane = punkt6Und7Und8(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos, optimized);
-                final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos, optimized);
-                // - (implizit) 2 SP obere plane  -
-                if (!intersectionsHigherPlane.isEmpty()) {System.out.println("- (implizit) 2 SP obere plane -");
-                    // * (implizit) 2 SP unten *
-                    if (!intersectionsLowerPlane.isEmpty()) {System.out.println("* (implizit) 2 SP unten *");
-                        // => [S,u0],[u1,o0],[o1,E]
-                        //return new Interval[] {new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null),
-                        //        new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(0)), Direction.DOWN),
-                        //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(endTick), Direction.UP)};
-
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null));
-                        collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(0)), Direction.DOWN));
-                        collisionFeedback.setThird(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(endTick), Direction.UP));
-                        return collisionFeedback;
-                    } else { // SONST * Keine SP unten *
-                        System.out.println("* SONST Keine SP unten *");
-                        // => [S, o0, M],[o1, E, UP]
-                        //return new Interval[] {new Interval<>(Math.floor(startTick), Math.ceil(intersectionsHigherPlane.get().get(0)), null),
-                        //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(endTick), Direction.UP)};
-
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(startTick), Math.ceil(intersectionsHigherPlane.get().get(0)), null));
-                        collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(endTick), Direction.UP));
-                        return collisionFeedback;
-                    }
-                } else { // - SONST (Keine SP obere plane) -
-                    System.out.println("- SONST (Keine SP obere plane) -");
-                    // * (implizit) 2 SP unten *
-                    if (!intersectionsLowerPlane.isEmpty()) {System.out.println("* (implizit) 2 SP unten *");
-                        // => [S, u0, M],[u1, E, DOWN]
-                        //return new Interval[] {new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null),
-                        //        new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(endTick), Direction.DOWN)};
-
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null));
-                        collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(endTick), Direction.DOWN));
-                        return collisionFeedback;
-                    } else { // * Keine SP unten *
-                        System.out.println("* Keine SP unten *");
-                        //return new Interval[] {};
-                        return collisionFeedback;
-                    }
-                }
-            }
-            // --- Pfeil endet unten ---
-            if (lowerPlaneEnd > arrowPosEnd) {System.out.println("--- Pfeil endet unten ---");
-                final Optional<List<Double>> intersectionsLowerPlane = punkt6Und7Und8(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos, optimized);
-                //TODO: more local?
-                final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos, optimized);
-                // - 1 SP untere plane  -
-                if (intersectionsLowerPlane.get().size() == 1) {System.out.println("- 1 SP untere plane -");
-                    //final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos);
-                    // * Keine SP oben *
-                    if (intersectionsHigherPlane.isEmpty()) {System.out.println("* Keine SP oben *");
-                        // => [S, u0, M]
-                        //return new Interval[]{new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null)};
-
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null));
-                        return collisionFeedback;
-                    } else {// * SONST (2 SP oben) *
-                        System.out.println("* SONST (2 SP oben) *");
-                        // => [S, o0, M],[o1, u0, UP]
-                        //return new Interval[]{new Interval<>(Math.floor(startTick), Math.ceil(intersectionsHigherPlane.get().get(0)), null),
-                        //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP)};
-
-                        collisionFeedback.setFirst(new Interval<>(Math.floor(startTick), Math.ceil(intersectionsHigherPlane.get().get(0)), null));
-                        collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(intersectionsLowerPlane.get().get(0)), Direction.UP));
-                        return collisionFeedback;
-                    }
-                } else {// - SONST (3 SP untere plane) -
-                    System.out.println("- SONST (3 SP untere plane) -");
-                    //final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos);
-                    // => [S, u0, M],[u1, o0, DOWN],[o1, u2, UP]
-                    //return new Interval[]{new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null),
-                    //        new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(0)), Direction.DOWN),
-                    //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(intersectionsLowerPlane.get().get(2)), Direction.UP)};
-
-                    collisionFeedback.setFirst(new Interval<>(Math.floor(startTick), Math.ceil(intersectionsLowerPlane.get().get(0)), null));
-                    collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsLowerPlane.get().get(1)), Math.ceil(intersectionsHigherPlane.get().get(0)), Direction.DOWN));
-                    collisionFeedback.setThird(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(intersectionsLowerPlane.get().get(2)), Direction.UP)); // FIXME: Info unter NeuerYFehler151122.txt auf Desktop
-                    return collisionFeedback;
-                }
-            }
-        }
-        // ------ Pfeil startet unterhalb der unteren plane ------
-        if (lowerPlane > arrowPos) {System.out.println("------ Pfeil startet unterhalb der unteren plane ------");
-            // --- Pfeil endet oben ---
-            if (arrowPosEnd > higherPlaneEnd) {System.out.println("--- Pfeil endet oben ---");
-                //final Optional<List<Double>> intersectionsLowerPlane = punkt6Und7Und8(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos);
-                //final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos);
-                //return new Interval[] {new Interval<>(intersectionsLowerPlane.get().get(0), intersectionsHigherPlane.get().get(0), Direction.DOWN)};
-                final Optional<Double> optIntersectionHigherPlane = getZeroOrOneIntersectionMovingPlanesForPositions(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos);
-                final Optional<Double> optIntersectionLowerPlane = getZeroOrOneIntersectionMovingPlanesForPositions(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos);
-                //return new Interval[] {new Interval<>(Math.floor(optIntersectionLowerPlane.get()), Math.ceil(optIntersectionHigherPlane.get()), Direction.DOWN)};
-
-                collisionFeedback.setFirst(new Interval<>(Math.floor(optIntersectionLowerPlane.get()), Math.ceil(optIntersectionHigherPlane.get()), Direction.DOWN));
-                return collisionFeedback;
-            }
-            // --- Pfeil endet mittig ---
-            if (higherPlaneEnd > arrowPosEnd && arrowPosEnd > lowerPlaneEnd) {System.out.println("--- Pfeil endet mittig ---");
-                final Optional<Double> optIntersectionLowerPlane = getZeroOrOneIntersectionMovingPlanesForPositions(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos);
-                final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos, optimized);
-                // - (implizit) 2 SP obere plane -
-                if (!intersectionsHigherPlane.isEmpty()) {System.out.println("- (implizit) 2 SP obere plane -");
-                    // => [u0, o0, DOWN],[o1, E, UP]
-                    //return new Interval[] {new Interval<>(Math.floor(optIntersectionLowerPlane.get()), Math.ceil(intersectionsHigherPlane.get().get(0)), Direction.DOWN),
-                    //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(endTick), Direction.UP)};
-
-                    collisionFeedback.setFirst(new Interval<>(Math.floor(optIntersectionLowerPlane.get()), Math.ceil(intersectionsHigherPlane.get().get(0)), Direction.DOWN));
-                    collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(0)), Math.ceil(endTick), Direction.UP));
-                    return collisionFeedback;
-                } else { // - SONST (Keine SP untere plane) -
-                    System.out.println("- SONST (Keine SP untere plane) -");
-                    // => [u0, E, DOWN]
-                    //return new Interval[] {new Interval<>(Math.floor(optIntersectionLowerPlane.get()), Math.ceil(endTick), Direction.DOWN)};
-
-                    collisionFeedback.setFirst(new Interval<>(Math.floor(optIntersectionLowerPlane.get()), Math.ceil(endTick), Direction.DOWN));
-                    return collisionFeedback;
-                }
-            }
-            // --- Pfeil endet unten ---
-            if (lowerPlaneEnd > arrowPosEnd) {System.out.println("--- Pfeil endet unten ---");
-                final Optional<List<Double>> intersectionsLowerPlane = punkt6Und7Und8(startTick, endTick, playerVel, lowerPlane, arrowVel, arrowPos, optimized);
-                final Optional<List<Double>> intersectionsHigherPlane = punkt6Und7Und8(startTick, endTick, playerVel, higherPlane, arrowVel, arrowPos, optimized);
-                // - (implizit) SP obere plane -
-                if (!intersectionsHigherPlane.isEmpty()) {System.out.println("- (implizit) SP obere plane -");
-                    // => [u0, o0, DOWN],[o1, u1, UP]
-                    //return new Interval[] {new Interval<>(Math.floor(intersectionsLowerPlane.get().get(0)), Math.ceil(intersectionsHigherPlane.get().get(0)), Direction.DOWN),
-                    //        new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(intersectionsLowerPlane.get().get(1)), Direction.UP)};
-
-                    collisionFeedback.setFirst(new Interval<>(Math.floor(intersectionsLowerPlane.get().get(0)), Math.ceil(intersectionsHigherPlane.get().get(0)), Direction.DOWN));
-                    collisionFeedback.setSecond(new Interval<>(Math.floor(intersectionsHigherPlane.get().get(1)), Math.ceil(intersectionsLowerPlane.get().get(1)), Direction.UP));
-                } else { // - SONST (Keine SP obere plane) -
-                    System.out.println("- SONST (Keine SP obere plane) -");
-                    //return new Interval[] {};
-                }
-                return collisionFeedback;
-            }
-        }
-
-        throw new IllegalStateException("Missed some cases?");
+        return lo + (hi - lo) / 2;
     }
 }
