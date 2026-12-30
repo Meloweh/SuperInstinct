@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="414" viewBox="0 0 864 414" role="img" aria-labelledby="title desc">
+  <title id="title">A hit between two samples</title>
+  <desc id="desc">Top view in blocks. The arrow travels from (0.5, 0.25) to (3.5, 1.75). It enters the footprint at fraction 0.3 and exits at 0.7. Neither whole tick lies in the box.</desc>
+  <rect width="864" height="414" rx="14" fill="#f6f9fc"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#21354c">
+    <text x="52" y="35" font-weight="bold">Top view in the target frame</text>
+    <rect x="52" y="60" width="576" height="288" fill="white"/>
+    <rect x="253.6" y="117.6" width="172.8" height="172.8" fill="#d2eee9"/>
+    <path d="M52 60H628V348H52Z M52 204H628 M196 60V348 M340 60V348 M484 60V348" fill="none" stroke="#bccddd" stroke-width="1.5"/>
+    <rect x="253.6" y="117.6" width="172.8" height="172.8" fill="none" stroke="#007972" stroke-width="2.5"/>
+    <path d="M124 312L556 96" stroke="#21354c" stroke-width="3"/>
+    <path d="M253.6 247.2L426.4 160.8" stroke="#007972" stroke-width="7"/>
+    <path d="M521 103L543 102.5L529 119Z" fill="#21354c"/>
+    <g stroke="white" stroke-width="2">
+      <circle cx="124" cy="312" r="7" fill="#21354c"/>
+      <circle cx="556" cy="96" r="7" fill="#21354c"/>
+      <circle cx="253.6" cy="247.2" r="7" fill="#007972"/>
+      <circle cx="426.4" cy="160.8" r="7" fill="#007972"/>
+    </g>
+    <text x="85" y="293">Start</text>
+    <text x="570" y="101">End</text>
+    <text x="238" y="233" text-anchor="end" fill="#006661" font-weight="bold">0.3</text>
+    <text x="443" y="184" fill="#006661" font-weight="bold">0.7</text>
+    <g text-anchor="middle">
+      <text x="52" y="373">0</text><text x="196" y="373">1</text>
+      <text x="340" y="373">2</text><text x="484" y="373">3</text>
+      <text x="628" y="373">4</text><text x="340" y="399">X (blocks)</text>
+      <text x="31" y="65">2</text><text x="31" y="209">1</text>
+      <text x="31" y="353">0</text><text x="31" y="35" font-weight="bold">Z</text>
+    </g>
+    <rect x="662" y="81" width="25" height="20" fill="#d2eee9" stroke="#007972" stroke-width="2"/>
+    <text x="699" y="97">Target box</text>
+    <path d="M661 140H689" stroke="#21354c" stroke-width="3"/>
+    <text x="699" y="146">Outside</text>
+    <path d="M661 189H689" stroke="#007972" stroke-width="7"/>
+    <text x="699" y="195">Inside</text>
+    <path d="M662 233H833" stroke="#bccddd"/>
+    <text x="662" y="288" font-size="38" font-weight="bold" fill="#007972">40%</text>
+    <text x="662" y="316">of the tick inside</text>
+    <text x="662" y="339">the footprint</text>
+  </g>
+</svg>

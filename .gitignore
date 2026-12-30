@@ -2,6 +2,9 @@
 .idea/
 baritone/
 
+# Original OneNote exports include private notebook links and annotations.
+/docs/exported/
+
 *.iml
 *.ipr
 *.iws

@@ -2,7 +2,7 @@
 
 Super Instinct predicts whether an arrow will hit a moving player in [Minecraft: Java Edition](https://www.minecraft.net/) and how many ticks the player has to react. We built this fork of [Alto Clef](https://github.com/gaucho-matrero/altoclef) so a bot following a [Baritone](https://github.com/cabaletta/baritone) path could dodge or block an incoming shot.
 
-**Minecraft 1.19.2** · **Fabric** · **Java 17** · **2021–2022 prototype** · [Build and run](#build-and-run)
+**Minecraft 1.19.2** · **Fabric** · **Java 17** · **2021–2022 prototype** · [Mathematical guide](docs/math/README.md) · [Build and run](#build-and-run)
 
 ## In-game demos
 
@@ -21,6 +21,8 @@ The early tests explored [different arrow trajectories](https://www.youtube.com/
 An arrow can cross the player's path and still miss. What matters is **when** each gets there. We reverse-engineered Minecraft's movement rules and derived formulas for arrow flight and player motion, accounting for gravity, drag, and friction underfoot.
 
 The tracer calculates when the arrow is inside the player's moving hitbox along each axis. Suppose those intervals are ticks 8–10 on X, 6–9 on Y, and 9–11 on Z. All three overlap only on **tick 9**. If stopping delays the X overlap until tick 10, the arrow has already cleared the player vertically.
+
+The [mathematical guide](docs/math/README.md) derives the motion formulas from the tick updates, explains [how a single shot can cross a moving face twice](docs/math/moving.md), and walks through [the tick 9 example](docs/math/intervals.md).
 
 ### From detection to defense
 
@@ -70,6 +72,6 @@ Mob traps, teleportation during trap construction, and fixes for tasks that got 
 
 ## Credits and licensing
 
-Welomeh and Meloweh developed [Super Instinct](src/main/java/welomehandmeloweh/superinstinct/) in their spare time over twelve months, completing the prototype at the end of 2022. Their research notes, sketches, and mathematical proofs remain separate from this repository.
+Welomeh and Meloweh developed [Super Instinct](src/main/java/welomehandmeloweh/superinstinct/) in their spare time over twelve months, completing the prototype at the end of 2022. The [mathematical guide](docs/math/README.md) presents selected proofs from their research notebook.
 
 The repository includes Alto Clef's [MIT license](LICENSE). The Super Instinct source files carry GPL-3.0-or-later notices. [`MeteorClientPlace`](src/main/java/welomehandmeloweh/superinstinct/MeteorClientPlace.java) credits [Meteor Client](https://github.com/MeteorDevelopment/meteor-client) for its block placement code.
